@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.2
+// @version      3.3
 // @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
 // @match        https://muse.ai/*
 // @run-at       document-idle
@@ -16,10 +16,21 @@
   // scroll calls would slip past them — use unsafeWindow when present.
   const PageElement =
     (typeof unsafeWindow !== 'undefined' && unsafeWindow.Element) || Element;
-  let pin = null; // {el, top, until, raf, prevAnchor}
+  let pin = null; // {el, top, until, hardUntil, anchor, raf, prevAnchor}
   let suppressUntil = 0; // v3.1: yield window after a jump-to-bottom click
   let enabled = localStorage.getItem('museScrollPin') !== 'off';
   const BOTTOM_PX = 80;
+  // v3.3: the hold used to be a flat 1200 ms (through v3.2) — shorter
+  // than the gap between clicking send and the app scrolling when the
+  // reply starts, so a slightly delayed post-send scroll landed after
+  // the pin had already expired and the view jumped to the bottom. The
+  // pin now holds for PIN_BASE_MS, and post-send activity in the
+  // scroller (DOM mutations, blocked programmatic scrolls) extends it,
+  // up to a hard cap. Deliberate scroll gestures still release it at
+  // once (wheel / touchmove / scrollbar drag / jump-to-bottom click).
+  const PIN_BASE_MS = 4000;
+  const PIN_EXTEND_MS = 4000;
+  const PIN_MAX_MS = 120000;
 
   const scroller = () => {
     let best = null, area = 0;
@@ -52,6 +63,59 @@
   // restore could not guarantee: a bare programmatic scroll fires no childList
   // mutation, so the old restore waited for the next DOM change and the
   // bottom position painted first).
+  // v3.3: post-send activity (the new exchange rendering, the reply
+  // streaming in, a blocked programmatic scroll) pushes the hold window
+  // forward, so the pin lives until the app is done moving things —
+  // never past the hard cap from the original send.
+  const noteActivity = () => {
+    if (!pin) return;
+    const t = Date.now() + PIN_EXTEND_MS;
+    if (t > pin.until) pin.until = Math.min(t, pin.hardUntil);
+  };
+
+  // v3.3: remember WHAT is at the top of the viewport, not just the raw
+  // scrollTop — if the app re-renders or inserts content, the anchor
+  // element's offset is the position the user is actually reading.
+  const captureAnchor = el => {
+    try {
+      let node = el;
+      while (node.children.length === 1 && node.firstElementChild)
+        node = node.firstElementChild;
+      const sr = el.getBoundingClientRect();
+      for (const child of node.children) {
+        const r = child.getBoundingClientRect();
+        if (r.height > 0 && r.bottom > sr.top + 1)
+          return { el: child, offset: r.top - sr.top };
+      }
+    } catch (e) { /* fall through: scrollTop pinning still applies */ }
+    return null;
+  };
+
+  const restorePin = () => {
+    if (!pin || !pin.el.isConnected) return;
+    if (pin.anchor && pin.anchor.el.isConnected) {
+      const sr = pin.el.getBoundingClientRect();
+      const r = pin.anchor.el.getBoundingClientRect();
+      const delta = r.top - sr.top - pin.anchor.offset;
+      if (delta !== 0) {
+        pin.el.scrollTop += delta;
+        pin.top = pin.el.scrollTop; // keep the fallback roughly current
+      }
+    } else if (pin.el.scrollTop !== pin.top) {
+      pin.el.scrollTop = pin.top;
+    }
+  };
+
+  const pinDisplaced = () => {
+    if (!pin || !pin.el.isConnected) return false;
+    if (pin.anchor && pin.anchor.el.isConnected) {
+      const sr = pin.el.getBoundingClientRect();
+      const r = pin.anchor.el.getBoundingClientRect();
+      return Math.abs(r.top - sr.top - pin.anchor.offset) > 1;
+    }
+    return pin.el.scrollTop !== pin.top;
+  };
+
   const holdFrame = () => {
     if (!pin) return;
     if (Date.now() >= pin.until) { unpin(); return; }
@@ -59,12 +123,12 @@
       const el = scroller();
       if (el) {
         pin.el = el;
+        pin.anchor = null; // the anchor belonged to the old tree
         pin.prevAnchor = el.style.overflowAnchor;
         el.style.overflowAnchor = 'none';
       }
     }
-    if (pin.el.isConnected && pin.el.scrollTop !== pin.top)
-      pin.el.scrollTop = pin.top;
+    if (pin.el.isConnected) restorePin();
     pin.raf = requestAnimationFrame(holdFrame);
   };
 
@@ -74,8 +138,11 @@
     const el = scroller();
     if (!el || nearBottom(el)) return; // at the bottom: let it follow the reply
     if (pin && pin.el !== el) unpin();
+    const now = Date.now();
     if (!pin) {
-      pin = { el, top: el.scrollTop, until: Date.now() + 1200, raf: 0,
+      pin = { el, top: el.scrollTop, until: now + PIN_BASE_MS,
+              hardUntil: now + PIN_MAX_MS, raf: 0,
+              anchor: captureAnchor(el),
               prevAnchor: el.style.overflowAnchor };
       // Neutralize the browser's own scroll anchoring on the chat scroller
       // while pinned, so it can't shift the position as content streams in.
@@ -83,7 +150,8 @@
       pin.raf = requestAnimationFrame(holdFrame);
     } else {
       pin.top = el.scrollTop;
-      pin.until = Date.now() + 1200;
+      pin.anchor = captureAnchor(el);
+      if (now + PIN_BASE_MS > pin.until) pin.until = now + PIN_BASE_MS;
     }
   };
 
@@ -112,7 +180,9 @@
   // while the pin machinery (scroll restore + scrollTo/scrollIntoView
   // overrides) fought the jump. Net effect: jump-to-bottom "not working".
   const BOTTOM_RE = /bottom|latest|newest|scroll down/i;
-  const SEND_RE = /send/i;
+  // v3.3: /send/ alone missed a "Submit"-labelled button entirely (and
+  // any icon-only button has no label at all) — see isSendControl.
+  const SEND_RE = /send|submit/i;
   const controlLabel = el =>
     [el.getAttribute && el.getAttribute('aria-label'),
      el.getAttribute && el.getAttribute('title'),
@@ -134,8 +204,34 @@
            br.right > sr.left && br.left < sr.right &&
            br.top > sr.bottom - 200;
   };
+  // v3.3: is a click a send? Through v3.2 the ONLY mouse path to
+  // armPin() was a button whose label matched /send/i. A button labelled
+  // "Submit", or an icon-only send button with no accessible label,
+  // armed nothing at all — the click sent the message and the app's
+  // jump-to-bottom went completely unopposed. (The Enter-key path armed
+  // the pin, which is why keyboard sends behaved and mouse sends did
+  // not.) Detection now also treats any button sharing a container with
+  // the composer as a composer control: send lives there, and arming
+  // the pin for its neighbours (attach, mic) is harmless — holding the
+  // reading position is the desired outcome for all of them.
+  const isSendControl = target => {
+    if (!target.closest) return false;
+    if (target.closest('[data-muse-ui]')) return false; // our own panels
+    const btn = target.closest('button, [role="button"]');
+    if (!btn) return false;
+    if (SEND_RE.test(controlLabel(btn))) return true;
+    let node = btn;
+    for (let i = 0; i < 6 && node; i++, node = node.parentElement) {
+      if (node.querySelector &&
+          node.querySelector('[contenteditable], textarea')) return true;
+    }
+    return false;
+  };
   document.addEventListener('click', e => {
-    if (isBottomControl(e.target)) {
+    const btn = e.target.closest &&
+      e.target.closest('button, [role="button"]');
+    // A control explicitly labelled as jump-to-bottom wins first.
+    if (btn && BOTTOM_RE.test(controlLabel(btn))) {
       unpin();
       // Yield: suppress pinning briefly so the page's (possibly smooth)
       // scroll to the bottom can complete without being fought, even if
@@ -143,20 +239,33 @@
       suppressUntil = Date.now() + 2500;
       return;
     }
+    // v3.3: send detection BEFORE the geometric bottom fallback. An
+    // absolutely-positioned send button in a composer overlaying the
+    // scroller's bottom band could otherwise be misread as the
+    // jump-to-bottom control — which unpins AND suppresses the pin for
+    // 2.5 s, i.e. clicking send actively caused the jump.
+    if (isSendControl(e.target)) { armPin(); return; }
+    if (isBottomControl(e.target)) {
+      unpin();
+      suppressUntil = Date.now() + 2500;
+      return;
+    }
     // v3.1: only a SEND click arms the pin from the mouse. v3.0 armed on
     // ANY button click, which is what let an undetected jump-to-bottom
     // click (or any other control) pin the view in place.
-    const btn = e.target.closest && e.target.closest('button, [role="button"]');
-    if (btn && SEND_RE.test(controlLabel(btn))) armPin();
   }, true);
+  // A form submit is a send however it was triggered.
+  document.addEventListener('submit', () => { armPin(); }, true);
 
   // Catch the page's scroll the moment it happens (scroll events are caught
   // in the capture phase at document level) and restore synchronously, in
   // addition to the per-frame hold above.
   document.addEventListener('scroll', e => {
     if (!pin || Date.now() >= pin.until) return;
-    if (e.target === pin.el && pin.el.scrollTop !== pin.top)
-      pin.el.scrollTop = pin.top;
+    if (e.target === pin.el && pinDisplaced()) {
+      noteActivity(); // the app is still moving things: hold longer
+      restorePin();
+    }
   }, true);
 
   // Any deliberate user scroll gesture releases the pin at once.
@@ -166,17 +275,21 @@
     if (pin && e.target === pin.el) unpin(); // scrollbar drag
   }, true);
 
-  // Backstop: keep the v2.0 DOM-mutation restore as well.
-  new MutationObserver(() => {
+  // Backstop: keep the v2.0 DOM-mutation restore as well. v3.3: DOM
+  // changes inside the scroller are post-send activity (the exchange
+  // rendering, the reply streaming) and extend the hold — this is what
+  // keeps the pin alive until the app's delayed scroll-to-bottom lands.
+  new MutationObserver(muts => {
     if (!pin) return;
     if (Date.now() >= pin.until) { unpin(); return; }
-    if (pin.el.isConnected && pin.el.scrollTop !== pin.top)
-      pin.el.scrollTop = pin.top;
+    if (pin.el.isConnected &&
+        muts.some(m => pin.el.contains(m.target))) noteActivity();
+    restorePin();
   }).observe(document.body, { childList: true, subtree: true });
 
   const origIntoView = PageElement.prototype.scrollIntoView;
   PageElement.prototype.scrollIntoView = function (...args) {
-    if (pin && Date.now() < pin.until) return;
+    if (pin && Date.now() < pin.until) { noteActivity(); return; }
     return origIntoView.apply(this, args);
   };
 
@@ -184,12 +297,18 @@
   // all during the pin window — no excursion, nothing to restore.
   const origScrollTo = PageElement.prototype.scrollTo;
   PageElement.prototype.scrollTo = function (...args) {
-    if (pin && this === pin.el && Date.now() < pin.until) return;
+    if (pin && this === pin.el && Date.now() < pin.until) {
+      noteActivity();
+      return;
+    }
     return origScrollTo.apply(this, args);
   };
   const origScrollBy = PageElement.prototype.scrollBy;
   PageElement.prototype.scrollBy = function (...args) {
-    if (pin && this === pin.el && Date.now() < pin.until) return;
+    if (pin && this === pin.el && Date.now() < pin.until) {
+      noteActivity();
+      return;
+    }
     return origScrollBy.apply(this, args);
   };
 
