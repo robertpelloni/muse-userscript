@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.3
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
+// @version      3.4
+// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, and an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -227,6 +227,25 @@
     }
     return false;
   };
+  // v3.4: choice selectors. The tappable reply options Muse presents
+  // (the in-chat options widget, suggestion chips) submit the chosen
+  // option AS a message when clicked — but the click is on a plain
+  // option button: no SEND/Submit label, no form submit, so through
+  // v3.3 nothing armed the pin and the app's post-submit scroll jumped
+  // the view to the bottom, same as the v3.3 mouse-send bug. Detection:
+  // a button inside the chat scroller is an in-conversation control;
+  // the ones that submit a choice live there. Sidebar/navigation
+  // buttons are outside the scroller and never match, and our own
+  // injected UI is excluded. A wrong arm is harmless — the pin holds
+  // the reading position and releases on any deliberate scroll gesture.
+  const isChoiceControl = target => {
+    if (!target.closest) return false;
+    if (target.closest('[data-muse-ui]')) return false; // our own panels
+    const btn = target.closest('button, [role="button"]');
+    if (!btn) return false;
+    const el = scroller();
+    return !!el && el.contains(btn);
+  };
   document.addEventListener('click', e => {
     const btn = e.target.closest &&
       e.target.closest('button, [role="button"]');
@@ -245,6 +264,14 @@
     // jump-to-bottom control — which unpins AND suppresses the pin for
     // 2.5 s, i.e. clicking send actively caused the jump.
     if (isSendControl(e.target)) { armPin(); return; }
+    // v3.4: a click on a choice-selector option submits it as a message
+    // — arm the pin like a send. Real user clicks only (isTrusted): the
+    // v3.4 auto-approve module clicks approval buttons programmatically
+    // inside the scroller, and those clicks must not arm the pin as a
+    // side effect. Placed before the geometric bottom fallback for the
+    // same reason send detection is (v3.3): an option button near the
+    // scroller's bottom band must not be misread as jump-to-bottom.
+    if (e.isTrusted && isChoiceControl(e.target)) { armPin(); return; }
     if (isBottomControl(e.target)) {
       unpin();
       suppressUntil = Date.now() + 2500;
@@ -693,11 +720,13 @@
       const obj = raw ? JSON.parse(raw) : null;
       if (obj && typeof obj === 'object') return Object.assign({
         marks: {}, presets: {}, bookmarks: {}, sessions: {},
-        drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false
+        drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false,
+        autoApprove: true, aaTotal: 0, aaLog: []
       }, obj);
     } catch (e) { /* fall through to empty store */ }
     return { marks: {}, presets: {}, bookmarks: {}, sessions: {},
-             drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false };
+             drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false,
+             autoApprove: true, aaTotal: 0, aaLog: [] };
   };
   let store = storeLoad();
   let saveTimer = 0;
@@ -1453,6 +1482,15 @@
           'Broadcast preset to checked</button>' +
         '<div data-muse-ui="sess-status" style="margin-top:4px;' +
           'opacity:.85"></div></div>' +
+      '<div style="margin:8px 0"><b>Auto-approve</b> ' +
+        '<label style="opacity:.85"><input type="checkbox" ' +
+          'data-muse-ui="aa-toggle"> on</label>' +
+        '<div style="opacity:.7;font-size:12px">Clicks Allow on Muse ' +
+          'approval cards — “Always allow” when offered. Purchase ' +
+          'cards are never auto-approved.</div>' +
+        '<div data-muse-ui="aa-count" style="margin-top:2px"></div>' +
+        '<div data-muse-ui="aa-log" style="opacity:.7;font-size:12px">' +
+          '</div></div>' +
       '<div style="margin:8px 0;display:flex;gap:6px">' +
         '<button data-muse-ui="export">Export</button>' +
         '<button data-muse-ui="import">Import</button></div>';
@@ -1462,6 +1500,8 @@
     ui.bmList = panel.querySelector('[data-muse-ui="bm-list"]');
     ui.sessList = panel.querySelector('[data-muse-ui="sess-list"]');
     collapseBtn = panel.querySelector('[data-muse-ui="collapse"]');
+    ui.aaCount = panel.querySelector('[data-muse-ui="aa-count"]');
+    ui.aaLog = panel.querySelector('[data-muse-ui="aa-log"]');
 
     btn.addEventListener('click', () => {
       const open = panel.style.display !== 'none';
@@ -1470,6 +1510,7 @@
         refresh();
         renderPresets();
         renderSessions();
+        renderAa();
         const tgl = panel.querySelector('[data-muse-ui="show-arch"]');
         if (tgl) tgl.checked = !!store.showArchived;
       }
@@ -1517,11 +1558,198 @@
     panel.querySelector('[data-muse-ui="sess-broadcast"]')
       .addEventListener('click', () =>
         broadcastPreset(ui.presetSel.value));
+    panel.querySelector('[data-muse-ui="aa-toggle"]')
+      .addEventListener('change', e => {
+        store.autoApprove = e.target.checked;
+        storeSave();
+        renderAa();
+        toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
+      });
     panel.querySelector('[data-muse-ui="export"]')
       .addEventListener('click', doExport);
     panel.querySelector('[data-muse-ui="import"]')
       .addEventListener('click', doImport);
   };
+
+  // ---- auto-approve (v3.4) ---------------------------------------------
+  // Watches for Muse's permission/approval cards and clicks Allow for
+  // Robert — the "Always allow / Always approve" variant when the card
+  // offers one, else the plain Allow/Approve button (his words:
+  // "'always approve' if available"). Behaviour modelled on the vendored
+  // homieyangg/muse-auto-approve extension (vendor/muse-auto-approve),
+  // re-implemented here in this script's own terms:
+  //  - Muse marks its approval cards in the DOM
+  //    ([data-testid="hatch-inline-approval-card"]); a background-review
+  //    surface variant of that marker is NOT a live card and is skipped.
+  //  - Connector action cards label their primary button with the
+  //    action itself ("Send email", …), so Muse marks it instead
+  //    ([data-hatch-approval-primary-action="true"]); that marker counts
+  //    as the card's plain-allow button.
+  //  - Unmarked fallback: a Deny/Reject-style button implies a card —
+  //    climb a few ancestors to the nearest container that also holds
+  //    an allow button AND whose own (non-button) text talks about
+  //    approvals/permissions/access. Anything else is left alone.
+  //  - "Allow all …"-style broad grants are never picked as the always
+  //    button, and a card whose text is about checking out / ordering /
+  //    paying is never auto-approved at all.
+  // Scope is hard-limited to those allow/always buttons on those cards:
+  // no sends, no deletes, no settings, nothing else is ever clicked.
+  // ON by default (store.autoApprove; Robert asked for the behaviour),
+  // toggle in the panel above. Every click is counted for the session
+  // and logged (timestamp + label, last 50) in the store.
+  const AA_CARD_SEL = '[data-testid="hatch-inline-approval-card"]' +
+    ':not([data-hatch-background-approval-surface="true"])';
+  const AA_PRIMARY_SEL = '[data-hatch-approval-primary-action="true"]';
+  const AA_BTN_SEL = 'button, [role="button"]';
+  const AA_SETTLE_MS = 450;    // let the card finish rendering first
+  const AA_COOLDOWN_MS = 1500; // per card, between click attempts
+  const AA_DENY_RE = /^(deny|reject|block|decline|don['’]t|do not)\b/i;
+  const AA_ONCE_RE = /^(allow|approve)( (once|this time|for now))?[.!]?$/i;
+  const AA_BROAD_RE = /\ballow all\b|\ball (sites|websites|domains|actions|requests)\b|\beverything\b/i;
+  const AA_CONTEXT_RE = /(approv|permission|access|request|domain|website|browser|network|egress|https?:\/\/)/i;
+  const AA_PURCHASE_RE = /(check ?out|place (an )?order|purchase|\bbuy\b|payment)/i;
+
+  let aaSession = 0; // approvals this page session (the panel counter)
+  const aaClickedBtns = new WeakSet(); // a button is never clicked twice
+  const aaCardCool = new WeakMap();    // card -> next attempt timestamp
+
+  const aaLabelOf = el =>
+    (el.innerText || el.textContent || el.getAttribute('aria-label') || '')
+      .replace(/\s+/g, ' ').trim();
+  const aaClickable = el =>
+    !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+    el.getClientRects().length > 0;
+
+  // 'always' | 'once' | 'deny' | '' (nothing this module may touch).
+  // Deny is tested first on purpose: "Don't allow" contains "allow".
+  const aaClassify = btn => {
+    const label = aaLabelOf(btn);
+    if (AA_DENY_RE.test(label)) return 'deny';
+    if (btn.matches(AA_PRIMARY_SEL)) return 'once';
+    if (AA_BROAD_RE.test(label)) return '';
+    const l = label.toLowerCase();
+    if (/\balways\b/.test(l) && /\b(allow|approve)\b/.test(l)) return 'always';
+    if (/\bremember\b/.test(l) && /\b(allow|approve)\b/.test(l))
+      return 'always'; // "Allow and remember my choice" and friends
+    if (AA_ONCE_RE.test(label)) return 'once';
+    return '';
+  };
+
+  // First always-button and first once-button inside a scope, if any.
+  const aaButtons = scope => {
+    let always = null, once = null;
+    scope.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (!aaClickable(b) || b.closest('[data-muse-ui]')) return;
+      const role = aaClassify(b);
+      if (role === 'always' && !always) always = b;
+      else if (role === 'once' && !once) once = b;
+    });
+    return always || once ? { always, once } : null;
+  };
+
+  // Card roots currently on the page: Muse-marked cards first, then
+  // the deny-anchored fallback for unmarked ones.
+  const aaCards = () => {
+    const out = [];
+    const seen = new Set();
+    document.querySelectorAll(AA_CARD_SEL).forEach(card => {
+      if (card.closest('[data-muse-ui]')) return;
+      seen.add(card);
+      out.push(card);
+    });
+    document.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (b.closest('[data-muse-ui]') || b.closest(AA_CARD_SEL)) return;
+      if (!aaClickable(b) || aaClassify(b) !== 'deny') return;
+      let node = b.parentElement;
+      for (let i = 0; node && i < 6; i++, node = node.parentElement) {
+        if (seen.has(node)) return;
+        if (!aaButtons(node)) continue;
+        let text = aaLabelOf(node);
+        node.querySelectorAll(AA_BTN_SEL).forEach(x => {
+          const l = aaLabelOf(x);
+          if (l) text = text.replace(l, '');
+        });
+        text = text.replace(/\s+/g, ' ').trim();
+        if (text && text.length <= 1500 && AA_CONTEXT_RE.test(text)) {
+          seen.add(node);
+          out.push(node);
+          return;
+        }
+      }
+    });
+    return out;
+  };
+
+  const renderAa = () => {
+    const tgl = ui.panel &&
+      ui.panel.querySelector('[data-muse-ui="aa-toggle"]');
+    if (tgl) tgl.checked = store.autoApprove !== false;
+    if (ui.aaCount) {
+      ui.aaCount.textContent = 'Approved this session: ' + aaSession +
+        ' · stored total: ' + (store.aaTotal || 0);
+    }
+    if (ui.aaLog) {
+      ui.aaLog.innerHTML = '';
+      (store.aaLog || []).slice(0, 3).forEach(e => {
+        const d = document.createElement('div');
+        d.textContent = new Date(e.t).toLocaleTimeString() +
+          ' — “' + e.label + '”';
+        ui.aaLog.appendChild(d);
+      });
+    }
+  };
+
+  // The click itself, AA_SETTLE_MS after the scan picked the button.
+  // Everything is re-validated at click time: the toggle may have been
+  // switched off, the card may have been re-rendered or answered by
+  // hand, and the button must still classify as an allow button.
+  const aaClick = (target, label) => {
+    if (store.autoApprove === false) return;
+    if (!target.isConnected || aaClickedBtns.has(target)) return;
+    if (!aaClickable(target)) return;
+    const role = aaClassify(target);
+    if (role !== 'always' && role !== 'once') return;
+    aaClickedBtns.add(target);
+    target.click();
+    aaSession++;
+    store.aaTotal = (store.aaTotal || 0) + 1;
+    store.aaLog = [{ t: Date.now(), label }].concat(store.aaLog || [])
+      .slice(0, 50);
+    storeSave();
+    renderAa();
+    toast('🤖 auto-approved: ' + label);
+  };
+
+  const aaScan = () => {
+    if (store.autoApprove === false || !document.body) return;
+    for (const card of aaCards()) {
+      if (Date.now() < (aaCardCool.get(card) || 0)) continue;
+      if (AA_PURCHASE_RE.test(aaLabelOf(card))) continue;
+      const pick = aaButtons(card);
+      if (!pick) continue;
+      const target = pick.always || pick.once; // "always" if available
+      if (!target || aaClickedBtns.has(target)) continue;
+      aaCardCool.set(card, Date.now() + AA_SETTLE_MS + AA_COOLDOWN_MS);
+      const label = aaLabelOf(target);
+      setTimeout(() => aaClick(target, label), AA_SETTLE_MS);
+    }
+  };
+
+  let aaTimer = 0;
+  const aaSchedule = () => {
+    clearTimeout(aaTimer);
+    aaTimer = setTimeout(aaScan, 350);
+  };
+  if (document.body) {
+    new MutationObserver(muts => {
+      // Ignore mutations caused by our own injected UI.
+      if (muts.every(m => m.target.closest &&
+                          m.target.closest('[data-muse-ui]'))) return;
+      aaSchedule();
+    }).observe(document.body, { childList: true, subtree: true });
+    setInterval(aaScan, 2000);
+    aaSchedule();
+  }
 
   // ---- refresh + conversation tracking -----------------------------------
   const refresh = () => {
@@ -1573,6 +1801,12 @@
     GM_registerMenuCommand('💾 Save preset from composer', savePreset);
     GM_registerMenuCommand('📤 Export marks/presets/bookmarks', doExport);
     GM_registerMenuCommand('📥 Import marks/presets/bookmarks', doImport);
+    GM_registerMenuCommand('🤖 Toggle auto-approve', () => {
+      store.autoApprove = store.autoApprove === false;
+      storeSave();
+      renderAa();
+      toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
+    });
   }
 
   if (document.body) buildPanel();
