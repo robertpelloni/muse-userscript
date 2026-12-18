@@ -2,7 +2,7 @@
 
 A Tampermonkey userscript for the Muse web app ([muse.ai](https://muse.ai)) that fixes scroll behavior and adds a working toolbox for long, multi-chat days: mark messages complete and jump back to them, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
 
-**Current version: 3.2** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js)
+**Current version: 3.3** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js)
 
 ## Install
 
@@ -16,7 +16,8 @@ A Tampermonkey userscript for the Muse web app ([muse.ai](https://muse.ai)) that
 ## What it does
 
 ### Scroll pin + jump-to-bottom (the original fix, v3.1)
-- When you send a message while scrolled up reading, the view **stays where you were** instead of jumping to the bottom — enforced every animation frame for ~1.2s, with the page's own programmatic scrolls to the pinned scroller blocked during the window.
+- When you send a message while scrolled up reading, the view **stays where you were** instead of jumping to the bottom — enforced every animation frame, with the page's own programmatic scrolls to the pinned scroller blocked during the hold. The pin anchors to the topmost visible message (raw scroll position as fallback).
+- **v3.3 fix — manual send no longer jumps to the bottom.** Two defects: send detection from the mouse depended on the button's label matching "send" (a "Submit"-labelled or icon-only button armed nothing, and an overlaying composer's send button could be misread as the jump-to-bottom control), and the hold was a flat ~1.2s — shorter than the gap between clicking send and the app scrolling when the reply starts. Detection now covers composer-container buttons and form submits, and the hold starts at 4s and extends while post-send activity (new content, blocked scrolls) continues, up to 2 minutes. Deliberate scroll gestures still release it instantly.
 - Clicking the chat's own jump-to-bottom control **releases** the pin and opens a short yield window so the jump actually lands (earlier versions fought it).
 - Any deliberate scroll gesture (wheel, touch, scrollbar drag) releases the pin instantly. **Alt+P** toggles the pin on/off.
 
@@ -66,6 +67,12 @@ If `GM_*` storage is unavailable, the script falls back to `localStorage` for th
 - **Search covers rendered messages.** In a virtualized history, messages the app hasn't loaded aren't searched — the hit counter reflects rendered messages only.
 - **"Seen" means rendered in the viewport while the tab was visible.** Messages scrolled past off-screen or in a background tab aren't counted either way.
 - **Background broadcast needs the one-time Learn step** (see above); it's the app's own request being replayed in your session, not a documented API.
+
+## Vendored submodule: muse-auto-approve
+
+`vendor/muse-auto-approve` is a git submodule pointing at [homieyangg/muse-auto-approve](https://github.com/homieyangg/muse-auto-approve) — a third-party Chrome extension (not by this repo's author) that clicks "Allow" on muse.ai approval cards, vendored here purely for convenience so it travels with the userscript. It is **not** part of the userscript and nothing in it runs as part of this project; consult its own README and license before installing it.
+
+**Keeping it synced:** `sync/sync-submodules.sh` compares the pinned gitlink against upstream HEAD (dry run by default; `--apply` creates the bump commit through the GitHub API and verifies it by read-back). A daily scheduled check runs the same script and bumps the pointer when upstream moves.
 
 ## License
 

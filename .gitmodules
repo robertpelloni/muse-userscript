@@ -1,0 +1,3 @@
+[submodule "vendor/muse-auto-approve"]
+	path = vendor/muse-auto-approve
+	url = https://github.com/homieyangg/muse-auto-approve.git
