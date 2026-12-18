@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.4
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, and an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered.
+// @version      3.5
+// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -53,6 +53,11 @@
     if (pin.raf) cancelAnimationFrame(pin.raf);
     if (pin.el && pin.el.isConnected)
       pin.el.style.overflowAnchor = pin.prevAnchor || '';
+    // v3.5: every release path funnels through here — deliberate scroll
+    // gesture, jump-to-bottom, Alt+P toggle, expiry — so the save-point
+    // visuals clear here too.
+    clearPinHighlight();
+    removePinRail();
     pin = null;
   };
 
@@ -82,10 +87,16 @@
       while (node.children.length === 1 && node.firstElementChild)
         node = node.firstElementChild;
       const sr = el.getBoundingClientRect();
-      for (const child of node.children) {
-        const r = child.getBoundingClientRect();
+      const kids = [...node.children];
+      for (let i = 0; i < kids.length; i++) {
+        const r = kids[i].getBoundingClientRect();
         if (r.height > 0 && r.bottom > sr.top + 1)
-          return { el: child, offset: r.top - sr.top };
+          // v3.5: hash + index ride along so the anchor can be
+          // re-found (or honestly dropped) after an app re-render —
+          // see findAnchorByKey in the save-point section below.
+          return { el: kids[i], offset: r.top - sr.top,
+                   hash: fnv1a(pinTextOf(kids[i]).slice(0, 1200)),
+                   index: i };
       }
     } catch (e) { /* fall through: scrollTop pinning still applies */ }
     return null;
@@ -124,11 +135,13 @@
       if (el) {
         pin.el = el;
         pin.anchor = null; // the anchor belonged to the old tree
+        syncPinHighlight(); // v3.5: no anchor, no highlight
         pin.prevAnchor = el.style.overflowAnchor;
         el.style.overflowAnchor = 'none';
       }
     }
     if (pin.el.isConnected) restorePin();
+    updatePinRail(); // v3.5: per-frame, so the tick tracks everything
     pin.raf = requestAnimationFrame(holdFrame);
   };
 
@@ -153,6 +166,169 @@
       pin.anchor = captureAnchor(el);
       if (now + PIN_BASE_MS > pin.until) pin.until = now + PIN_BASE_MS;
     }
+    // v3.5: (re)point the highlight + rail at the — possibly new —
+    // anchor. On a refresh this is what makes the highlight follow a
+    // re-anchor.
+    syncPinHighlight();
+    updatePinRail();
+  };
+
+  // ---- save-point visualization (v3.5) --------------------------------
+  // Robert asked for BOTH views of the pin's anchor: the saved-at
+  // message highlighted in the conversation, and a tick on the
+  // scrollbar showing where the save point sits in the whole chat.
+  // Native scrollbars can't carry markers, so the tick rides a thin
+  // overlay rail fixed to the scroller's right edge; clicking the tick
+  // jumps back to the save point. Both visuals exist only while a pin
+  // is active — every release path funnels through unpin(), which
+  // clears the highlight and removes the rail.
+  //
+  // Anchor identity mirrors the toolbox's scheme (fnv1a of normalized
+  // text + index among the container's message blocks) with a local
+  // copy — the toolbox's is closure-private, and this block already
+  // keeps its own copy of the scroller heuristic for the same reason.
+  const pinTextOf = el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => n.parentElement &&
+        n.parentElement.closest('[data-muse-ui]')
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
+    let out = '';
+    while (walker.nextNode()) out += walker.currentNode.nodeValue + ' ';
+    return out.replace(/\s+/g, ' ').trim();
+  };
+  const fnv1a = str => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+  };
+
+  // After an app re-render replaces the anchor element: same index +
+  // same text hash wins; if the index shifted, a UNIQUE text match in
+  // the container wins. No match, or an ambiguous one, returns null —
+  // the highlight is dropped rather than risk marking the wrong
+  // message (the pin itself keeps holding by scrollTop).
+  const findAnchorByKey = anchor => {
+    if (!anchor || !pin || !pin.el || !pin.el.isConnected) return null;
+    try {
+      let node = pin.el;
+      while (node.children.length === 1 && node.firstElementChild)
+        node = node.firstElementChild;
+      const kids = [...node.children];
+      const atIndex = kids[anchor.index];
+      if (atIndex &&
+          fnv1a(pinTextOf(atIndex).slice(0, 1200)) === anchor.hash)
+        return atIndex;
+      let found = null;
+      for (const child of kids) {
+        if (fnv1a(pinTextOf(child).slice(0, 1200)) === anchor.hash) {
+          if (found) return null; // ambiguous
+          found = child;
+        }
+      }
+      return found;
+    } catch (e) { return null; }
+  };
+
+  const pinStyle = document.createElement('style');
+  pinStyle.textContent =
+    // Blue outline + tint: distinct from the green ✔ bar (an inset
+    // box-shadow) and the amber bookmark bar, and outline/background
+    // don't fight those box-shadows when a message is both.
+    '.muse-pin-anchor{outline:2px solid rgba(138,180,248,.8) !important;' +
+      'outline-offset:-2px;background:rgba(138,180,248,.09)}' +
+    '.muse-pin-rail{position:fixed;width:6px;z-index:99997;' +
+      'background:rgba(128,128,128,.18);border-radius:3px;' +
+      'pointer-events:none}' +
+    '.muse-pin-tick{position:absolute;left:-2px;width:10px;height:18px;' +
+      'border-radius:5px;background:#8ab4f8;cursor:pointer;' +
+      'pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.4)}';
+  document.documentElement.appendChild(pinStyle);
+
+  let pinHlEl = null; // the element currently carrying the highlight
+  const clearPinHighlight = () => {
+    if (pinHlEl) {
+      pinHlEl.classList.remove('muse-pin-anchor');
+      pinHlEl = null;
+    }
+  };
+  const syncPinHighlight = () => {
+    const want = pin && pin.anchor && pin.anchor.el &&
+      pin.anchor.el.isConnected ? pin.anchor.el : null;
+    if (pinHlEl === want) return;
+    clearPinHighlight();
+    pinHlEl = want;
+    if (pinHlEl) pinHlEl.classList.add('muse-pin-anchor');
+  };
+
+  let pinRail = null, pinTick = null;
+  const removePinRail = () => {
+    if (pinRail) { pinRail.remove(); pinRail = null; pinTick = null; }
+  };
+  const ensurePinRail = () => {
+    if (pinRail) return;
+    pinRail = document.createElement('div');
+    pinRail.className = 'muse-pin-rail';
+    pinRail.setAttribute('data-muse-ui', 'pin-rail');
+    pinTick = document.createElement('div');
+    pinTick.className = 'muse-pin-tick';
+    pinTick.title = 'Jump back to the save point';
+    pinTick.setAttribute('data-muse-ui', 'pin-tick');
+    pinTick.addEventListener('click', jumpToSavePoint);
+    pinRail.appendChild(pinTick);
+    document.body.appendChild(pinRail);
+  };
+  // Runs every frame while pinned (from holdFrame), so scroll, resize
+  // and content growth are all tracked without separate listeners.
+  const updatePinRail = () => {
+    if (!pin) { removePinRail(); return; }
+    const el = pin.el;
+    if (!el || !el.isConnected) return;
+    ensurePinRail();
+    const sr = el.getBoundingClientRect();
+    if (sr.width === 0 || sr.height === 0) {
+      pinRail.style.display = 'none';
+      return;
+    }
+    pinRail.style.display = 'block';
+    pinRail.style.left = (sr.right - 9) + 'px';
+    pinRail.style.top = sr.top + 'px';
+    pinRail.style.height = sr.height + 'px';
+    // The save point as a fraction of the total scroll height: the
+    // anchored message's content offset when there is an anchor, the
+    // pinned scrollTop when there isn't.
+    let frac;
+    if (pin.anchor && pin.anchor.el.isConnected) {
+      const r = pin.anchor.el.getBoundingClientRect();
+      frac = (r.top - sr.top + el.scrollTop) /
+             Math.max(1, el.scrollHeight);
+    } else {
+      frac = pin.top / Math.max(1, el.scrollHeight);
+    }
+    frac = Math.min(1, Math.max(0, frac));
+    pinTick.style.top =
+      Math.round(frac * Math.max(0, sr.height - 18)) + 'px';
+  };
+  // Click the tick: jump back to the save point. Releases the pin the
+  // same way the toolbox's jumps do — a synthetic wheel goes through
+  // the pin's own gesture-release path — then a direct scrollTop
+  // assignment (which the pin's overrides could not block anyway).
+  const jumpToSavePoint = () => {
+    if (!pin) return;
+    const el = pin.el;
+    if (!el || !el.isConnected) { unpin(); return; }
+    let target = pin.top;
+    if (pin.anchor && pin.anchor.el.isConnected) {
+      const sr = el.getBoundingClientRect();
+      const r = pin.anchor.el.getBoundingClientRect();
+      target = el.scrollTop + (r.top - sr.top - pin.anchor.offset);
+    }
+    document.dispatchEvent(new WheelEvent('wheel'));
+    unpin(); // no-op if the wheel listener already released it
+    el.scrollTop = target;
   };
 
   document.addEventListener('keydown', e => {
@@ -309,6 +485,18 @@
   new MutationObserver(muts => {
     if (!pin) return;
     if (Date.now() >= pin.until) { unpin(); return; }
+    // v3.5: if the app re-rendered and replaced the anchor element,
+    // re-find its equivalent by text hash + index and move the
+    // highlight (and the anchor) to it; if it can't be re-found, drop
+    // the highlight — the pin keeps holding by scrollTop alone.
+    if (pin.anchor && !pin.anchor.el.isConnected) {
+      const found = findAnchorByKey(pin.anchor);
+      pin.anchor = found
+        ? { el: found, offset: pin.anchor.offset,
+            hash: pin.anchor.hash, index: pin.anchor.index }
+        : null;
+      syncPinHighlight();
+    }
     if (pin.el.isConnected &&
         muts.some(m => pin.el.contains(m.target))) noteActivity();
     restorePin();
