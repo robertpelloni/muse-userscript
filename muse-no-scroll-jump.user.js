@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.24
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
+// @version      3.25
+// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -872,7 +872,89 @@
   };
 
   // ---- request capture (learn mode) ----------------------------------
-  let learning = null; // {token, done}
+  // v3.25 audit (Robert, Dec 20: two fresh Learn tokens sent,
+  // neither flipped to Learned — the Dec 19 symptom surviving the
+  // v3.20 body-shape fix). Three defects, all visible in this code:
+  //  (1) ARMING WAS TAB-LOCAL. `learning` was a bare module
+  //      variable: the token existed only in the tab whose panel
+  //      was clicked. Arm in tab A, send in tab B (the tab actually
+  //      being worked in) and B's watcher was inert — no match was
+  //      possible, and B's panel just said "One-time setup". The
+  //      armed tokens are now also written to localStorage (shared
+  //      by every muse.ai tab on the origin) with a 10-minute
+  //      freshness window; every tab's hooks match against them,
+  //      and a capture anywhere saves the template for all tabs.
+  //  (2) RE-CLICKING LEARN KILLED THE PREVIOUS TOKEN. Each click
+  //      replaced `learning` wholesale, so a token copied from an
+  //      earlier arming (or still on screen in another tab) could
+  //      never match, silently. The last LEARN_TOKENS_KEPT armed
+  //      tokens stay matchable.
+  //  (3) A WEBSOCKET SIGHTING POISONED THE SESSION. The WS hook
+  //      set learning.done = true when a frame carried the token,
+  //      and considerCapture refuses to run once done is set — so
+  //      if the app echoes a sent message over a socket (multi-tab
+  //      sync) and that frame resolved before the HTTP capture's
+  //      body promise, HTTP learning was dead for the session, and
+  //      reopening the panel erased even the WS explanation
+  //      (renderStatus fell through to "One-time setup"). A WS
+  //      sighting is now RECORDED (wsEcho) and the window stays
+  //      open; the verdict is reported when the window closes.
+  // What source cannot prove stays environmental — the app holding
+  // a private copy of fetch captured before this script ran, sends
+  // from another realm, or an installed build older than v3.20 —
+  // and the close-of-window diagnostic (learn button handler) is
+  // built to tell those apart: "saw no sends at all" points at the
+  // hooks never seeing traffic; "saw sends, token in none" points
+  // at shape/endpoint.
+  const LS_LEARN = 'museBroadcastLearn';
+  const LEARN_FRESH_MS = 10 * 60 * 1000;
+  const LEARN_TOKENS_KEPT = 3;
+  let learning = null; // {token, tokens, done, seen, detail, wsEcho, diag, armedAt}
+  const loadSharedLearn = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_LEARN) || 'null');
+      if (raw && Array.isArray(raw.tokens) && raw.tokens.length &&
+          Date.now() - (raw.armedAt || 0) < LEARN_FRESH_MS) return raw;
+    } catch (e) { /* no shared arming to adopt */ }
+    return null;
+  };
+  const saveSharedLearn = rec => {
+    try {
+      if (rec) localStorage.setItem(LS_LEARN, JSON.stringify(rec));
+      else localStorage.removeItem(LS_LEARN);
+    } catch (e) { /* blocked storage: arming stays tab-local */ }
+  };
+  // Every token a capture may match right now: this tab's recent
+  // armings plus any fresh shared arming from another tab.
+  const armedTokens = () => {
+    const out = [];
+    if (learning && !learning.done) {
+      const mine = learning.tokens && learning.tokens.length
+        ? learning.tokens : [{ t: learning.token }];
+      mine.forEach(x => { if (x && x.t && !out.includes(x.t)) out.push(x.t); });
+    }
+    const shared = loadSharedLearn();
+    if (shared) shared.tokens.forEach(t => {
+      if (t && !out.includes(t)) out.push(t);
+    });
+    return out;
+  };
+  const learnActive = () =>
+    (learning && !learning.done) || !!loadSharedLearn();
+  // Per-transport traffic detail for the close-of-window report:
+  // endpoints seen (first few, with methods) and how many bodies
+  // were readable text vs unreadable. Local tab only — counts are
+  // recorded on the tab that armed; a capture in another tab is
+  // reported through the shared template instead.
+  const noteTraffic = (kind, method, url, text) => {
+    if (!learning || learning.done) return;
+    const d = learning.detail = learning.detail ||
+      { endpoints: [], read: 0, unreadable: 0 };
+    const ep = kind + ' ' + (method || '') + ' ' + (url || '');
+    if (d.endpoints.length < 6 && !d.endpoints.includes(ep))
+      d.endpoints.push(ep);
+    if (typeof text === 'string') d.read++; else d.unreadable++;
+  };
   const currentChatId = () => {
     const m = location.pathname.match(UUID_RE) ||
               location.href.match(UUID_RE);
@@ -880,9 +962,14 @@
   };
 
   const considerCapture = (method, url, headers, body) => {
-    if (!learning || learning.done) return;
+    if (!learnActive()) return;
+    if (learning && learning.done) return;
     if (!/^(POST|PUT|PATCH)$/i.test(method || '')) return;
-    if (typeof body !== 'string' || !body.includes(learning.token)) return;
+    if (typeof body !== 'string') return;
+    // v3.25: match ANY currently armed token (this tab's recent
+    // armings + a fresh shared arming), not only the latest click.
+    const token = armedTokens().find(t => body.includes(t));
+    if (!token) return;
     // Find the chat id: prefer the one in the current URL; else any UUID
     // string in the body that differs from token-embedded values.
     let chatId = currentChatId();
@@ -890,14 +977,15 @@
       const m = body.match(new RegExp(UUID_RE.source, 'i'));
       chatId = m ? m[0] : chatId;
     }
-    let tplBody = body.split(learning.token).join('{{TEXT}}');
+    let tplBody = body.split(token).join('{{TEXT}}');
     let idInBody = !!(chatId && body.includes(chatId));
     let idInUrl = !!(chatId && url.includes(chatId));
     if (chatId) tplBody = tplBody.split(chatId).join('{{CHAT_ID}}');
     const tplUrl = chatId ? url.split(chatId).join('{{CHAT_ID}}') : url;
     saveTpl({ url: tplUrl, method: method.toUpperCase(), headers,
               body: tplBody, idInBody, idInUrl, learnedAt: Date.now() });
-    learning.done = true;
+    if (learning) learning.done = true;
+    saveSharedLearn(null); // the arming is consumed, in every tab
     if (ui.statusEl) {
       ui.statusEl.textContent = idInBody || idInUrl
         ? 'Learned ✓ — send action captured with a chat-id slot. You can broadcast now.'
@@ -950,7 +1038,7 @@
   const origFetch = pageWindow.fetch;
   pageWindow.fetch = function (input, init) {
     try {
-      if (learning && !learning.done) {
+      if (learnActive()) {
         const method = (init && init.method) ||
           (input && input.method) || 'GET';
         const url = typeof input === 'string' ? input :
@@ -971,6 +1059,8 @@
         Promise.resolve()
           .then(() => initBody != null ? bodyToText(initBody) : reqText)
           .then(body => {
+            if (/^(POST|PUT|PATCH)$/i.test(method))
+              noteTraffic('fetch', method, url, body);
             if (body) considerCapture(method, url, headers, body);
           })
           .catch(() => { /* capture must never break the page */ });
@@ -982,11 +1072,12 @@
   const origXhrSend = pageWindow.XMLHttpRequest.prototype.send;
   pageWindow.XMLHttpRequest.prototype.send = function (body) {
     try {
-      if (learning && !learning.done) {
+      if (learnActive()) {
         noteSeen('xhr');
         const method = this.__bcMethod || 'POST';
         const url = this.__bcUrl || '';
         bodyToText(body).then(text => {
+          noteTraffic('xhr', method, url, text);
           if (text) considerCapture(method, url, {}, text);
         }).catch(() => { /* ignore */ });
       }
@@ -1001,9 +1092,10 @@
       const origBeacon = nav.sendBeacon.bind(nav);
       nav.sendBeacon = function (url, data) {
         try {
-          if (learning && !learning.done) {
+          if (learnActive()) {
             noteSeen('beacon');
             bodyToText(data).then(text => {
+              noteTraffic('beacon', 'POST', String(url), text);
               if (text) considerCapture('POST', String(url), {}, text);
             }).catch(() => { /* ignore */ });
           }
@@ -1022,16 +1114,26 @@
       const origWsSend = WS.prototype.send;
       WS.prototype.send = function (data) {
         try {
-          if (learning && !learning.done) {
+          if (learnActive()) {
             noteSeen('websocket');
             bodyToText(data).then(text => {
-              if (text && learning && !learning.done &&
-                  text.includes(learning.token)) {
-                learning.done = true;
-                if (ui.statusEl) ui.statusEl.textContent =
-                  'That send traveled over a WebSocket — there is no ' +
-                  'HTTP request to learn, so broadcast replay cannot ' +
-                  'use it. Use "Open tabs instead" for broadcast.';
+              noteTraffic('websocket', '', '', text);
+              if (text && armedTokens().some(t => text.includes(t))) {
+                // v3.25: RECORD the sighting and KEEP WATCHING.
+                // Through v3.24 this set learning.done = true, and
+                // considerCapture refuses to run once done is set —
+                // a socket echo of the sent message landing before
+                // the HTTP capture resolved killed HTTP learning
+                // for the whole session (audit defect 3). The WS
+                // verdict now arrives with the close-of-window
+                // diagnostic instead of replacing the learning.
+                if (learning && !learning.done) {
+                  learning.wsEcho = true;
+                  if (ui.statusEl) ui.statusEl.textContent =
+                    'Token seen in a WebSocket frame — still ' +
+                    'watching for the HTTP send until the window ' +
+                    'closes…';
+                }
               }
             }).catch(() => { /* ignore */ });
           }
@@ -1114,9 +1216,19 @@
 
     const renderStatus = () => {
       const tpl = loadTpl();
-      if (learning && !learning.done) {
-        ui.statusEl.textContent = 'Learning: send this exact message in the ' +
-          'open chat now →  ' + learning.token;
+      const shared = loadSharedLearn();
+      if (learning && !learning.done && learning.diag) {
+        // v3.25: a closed window's diagnostic survives panel
+        // reopens — through v3.24 it was silently replaced by the
+        // "One-time setup" text below.
+        ui.statusEl.textContent = learning.diag;
+      } else if (learning && !learning.done) {
+        ui.statusEl.textContent = 'Learning: send this exact message in ' +
+          'any open muse.ai tab now →  ' + learning.token;
+      } else if (shared) {
+        ui.statusEl.textContent = 'Learning (armed in another tab): ' +
+          'send this exact message in any open muse.ai tab now →  ' +
+          shared.tokens[shared.tokens.length - 1];
       } else if (tpl) {
         ui.statusEl.textContent = 'Send action learned ✓ (' +
           new Date(tpl.learnedAt).toLocaleString() + ').';
@@ -1127,6 +1239,11 @@
       }
     };
     ui.renderStatus = renderStatus;
+    // v3.25: a capture in ANOTHER tab writes the template to shared
+    // localStorage — flip this tab's panel to Learned when it lands.
+    window.addEventListener('storage', e => {
+      if (e.key === LS_TPL && e.newValue) renderStatus();
+    });
 
     const renderList = () => {
       const chats = loadChats();
@@ -1195,26 +1312,66 @@
     ui.learnBtn.addEventListener('click', () => {
       const token = 'BROADCAST-LEARN-' +
         Math.random().toString(36).slice(2, 8).toUpperCase();
-      learning = { token, done: false, seen: {} };
+      // v3.25: keep the recent tokens matchable (a re-click used to
+      // kill the previous token outright) and share the arming with
+      // every muse.ai tab via localStorage — arm here, send there.
+      const prev = learning && !learning.done && learning.tokens
+        ? learning.tokens : [];
+      const tokens = [...prev, { t: token, at: Date.now() }]
+        .slice(-LEARN_TOKENS_KEPT);
+      learning = { token, tokens, done: false, seen: {},
+                   armedAt: Date.now() };
+      saveSharedLearn({ tokens: tokens.map(x => x.t),
+                        armedAt: Date.now() });
       renderStatus();
-      // v3.20: never sit on "Learning…" forever with no word. After
-      // 90 s with no capture, report what the watcher DID see, so a
-      // failure distinguishes "app keeps a private fetch copy" (saw
-      // nothing) from "send took another shape" (saw traffic).
+      // Close-of-window diagnostic: after 90 s with no capture in
+      // ANY tab, say plainly what this tab's watcher DID see —
+      // transports, endpoints, bodies read vs unreadable, whether
+      // the token ever appeared — and keep it in mine.diag so a
+      // panel reopen re-shows it instead of the setup text.
       const mine = learning;
       setTimeout(() => {
         if (learning !== mine || mine.done) return;
+        const tpl = loadTpl();
+        if (tpl && tpl.learnedAt >= (mine.armedAt || 0)) {
+          mine.done = true;
+          ui.statusEl.textContent = 'Learned ✓ — the send action ' +
+            'was captured in another tab. You can broadcast now.';
+          if (ui.learnBtn) ui.learnBtn.textContent =
+            'Re-learn send action';
+          return;
+        }
+        const d = mine.detail ||
+          { endpoints: [], read: 0, unreadable: 0 };
         const seen = Object.entries(mine.seen || {})
           .map(([k, v]) => k + '×' + v).join(', ');
-        ui.statusEl.textContent = 'Still not learned after 90 s. ' +
-          (seen
-            ? 'The watcher saw outgoing traffic (' + seen + ') but ' +
-              'none carried the token in a readable body. '
-            : 'The watcher saw NO outgoing sends at all — the app ' +
-              'may hold a private copy of fetch from before this ' +
-              'script loaded, which no userscript hook can see. ') +
-          'Click "Learn send action" to retry in this same tab ' +
-          '(no reload), or use "Open tabs instead".';
+        let msg = 'Not learned after 90 s. ';
+        if (mine.wsEcho) {
+          msg += 'The token WAS seen in a WebSocket frame, but no ' +
+            'HTTP send carrying it was captured — if the send ' +
+            'itself travels by socket there is no HTTP request to ' +
+            'learn; use "Open tabs instead" for broadcast. ';
+        } else if (!seen) {
+          msg += 'The watcher saw NO outgoing sends at all in ' +
+            'this tab — the app may hold a private copy of fetch ' +
+            'from before this script loaded (no userscript hook ' +
+            'can see it), or this tab is running an older ' +
+            'installed build than v3.25. ';
+        } else {
+          msg += 'The watcher saw outgoing traffic (' + seen + ')' +
+            (d.endpoints.length
+              ? ' — ' + d.endpoints.map(e => e.slice(0, 90))
+                  .join('; ')
+              : '') +
+            '. Bodies read: ' + d.read + ', unreadable: ' +
+            d.unreadable + '; the token appeared in NO readable ' +
+            'body. ';
+        }
+        msg += 'The token stays armed for 10 minutes and is ' +
+          'shared with your other muse.ai tabs — send it in any ' +
+          'tab, or click "Learn send action" to arm a fresh one.';
+        mine.diag = msg;
+        ui.statusEl.textContent = msg;
       }, 90000);
     });
 
@@ -1327,7 +1484,8 @@
                 typeof GM_getValue === 'function';
   const emptyStore = () => ({ marks: {}, presets: {}, bookmarks: {},
     sessions: {}, drafts: {}, lastSeen: {}, scrollPos: {},
-    showArchived: false, autoApprove: true, aaTotal: 0, aaLog: [] });
+    showArchived: false, autoApprove: true, autoMarkRead: true,
+    aaTotal: 0, aaLog: [] });
   // v3.7: the load outcome matters. parseStore returns the stored
   // object, undefined when nothing is stored under the key, or null
   // when a value EXISTS but cannot be parsed. Through v3.6 all three
@@ -1567,6 +1725,28 @@
   const starsFor = () => (store.bookmarks[convKey()] =
     store.bookmarks[convKey()] || {});
 
+  // v3.25: ONE mark-writing path. Through v3.24 the \u2714 button's
+  // click handler was the only writer of a mark; the auto-mark dwell
+  // module (further below) now writes through this same function, so
+  // a dwell-earned \u2714 is indistinguishable from a clicked one:
+  // same store key and shape (marks[convKey][msgKey] = 1), same
+  // synchronous storeFlush, same applyState rendering, same
+  // collapse-button refresh, and the same syncReadToLine call that
+  // lets the v3.23 clamp settle the read-to line on the newest
+  // \u2714. Returns true when the mark state actually changed.
+  const setMarked = (el, on) => {
+    const k = keyOf(el);
+    if (!k) return false;
+    const marks = marksFor();
+    if (on) { if (marks[k]) return false; marks[k] = 1; }
+    else { if (!marks[k]) return false; delete marks[k]; }
+    storeFlush(); // explicit action — write now, not in 250 ms
+    applyState(el);
+    updateCollapseBtn();
+    syncReadToLine(); // v3.23: read-to line follows the last \u2714
+    return true;
+  };
+
   const attachTools = el => {
     if (el.querySelector(':scope > [data-muse-ui="tools"]')) return;
     el.classList.add('muse-msg');
@@ -1581,12 +1761,7 @@
       e.stopPropagation();
       const k = keyOf(el);
       if (!k) return;
-      const marks = marksFor();
-      if (marks[k]) delete marks[k]; else marks[k] = 1;
-      storeFlush(); // v3.7: explicit action — write now, not in 250 ms
-      applyState(el);
-      updateCollapseBtn();
-      syncReadToLine(); // v3.23: read-to line follows the last \u2714
+      setMarked(el, !marksFor()[k]); // v3.25: shared mark path
     });
     const starBtn = document.createElement('button');
     starBtn.textContent = '★';
@@ -1864,6 +2039,171 @@
       'border-top:1px dashed #e0af68;font:12px sans-serif;text-align:center';
     const first = msgs[idx + 1];
     first.parentElement.insertBefore(div, first);
+  };
+
+  // ---- auto-mark read (v3.25) ---------------------------------------
+  // Robert (Dec 20): "auto mark read all messages on screen for 5
+  // seconds if not at bottom". In this script the \u2714 IS the read
+  // mark: the read-to line (store.lastSeen) is capped at and synced
+  // to the last \u2714 (v3.22/v3.23), so auto-marking means
+  // auto-applying the \u2714 to messages that have genuinely been
+  // read. A message earns it by sitting ON SCREEN continuously for
+  // AM_DWELL_MS while the user is NOT at (or near) the bottom of
+  // the chat and the tab is visible. Leaving the screen, reaching
+  // the bottom, hiding the tab, switching chats, or toggling the
+  // feature off all reset the dwell — brief glimpses while
+  // scrolling through history earn nothing, so the scroll-seen
+  // path (noteSeen) remains the only thing that moves while he
+  // skims. Marks are written through setMarked() — the exact path
+  // a manual \u2714 click takes — after which the v3.23 clamp sync
+  // advances the read-to line to the lowest auto-\u2714 on its
+  // own. Auto-\u2714 is therefore the second way a \u2714 (and so
+  // the line) advances; the first is Robert clicking it himself.
+  // ON by default (store.autoMarkRead; Robert asked for the
+  // behaviour), toggle in the panel and the Tampermonkey menu.
+  const AM_DWELL_MS = 5000;
+  // The pin module's near-bottom test (scrollHeight - scrollTop -
+  // clientHeight <= BOTTOM_PX, BOTTOM_PX = 80) is closure-private
+  // to the first IIFE, so the identical test is applied here
+  // against this module's scrollerEl() — the same scroller
+  // discovery the seen-observer already roots on.
+  const AM_BOTTOM_PX = 80;
+  let amObserver = null;
+  let amRoot = null;
+  const amState = new Map(); // el -> { on, timer, since }
+  const amNearBottom = () => {
+    const s = scrollerEl();
+    if (!s) return true; // no conversation open: nothing may mark
+    return s.scrollHeight - s.scrollTop - s.clientHeight <=
+      AM_BOTTOM_PX;
+  };
+  const amStopTimer = st => {
+    if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+    st.since = 0;
+  };
+  const amClearAllTimers = () => amState.forEach(amStopTimer);
+  const amTeardown = () => {
+    if (amObserver) { amObserver.disconnect(); amObserver = null; }
+    amRoot = null;
+    amClearAllTimers();
+    amState.clear();
+  };
+  const amStartDwell = el => {
+    const st = amState.get(el);
+    if (!st || st.timer || !st.on) return;
+    if (store.autoMarkRead === false) return;
+    if (document.visibilityState !== 'visible') return;
+    if (amNearBottom()) return;
+    const k = keyOf(el);
+    if (!k || marksFor()[k]) return; // already \u2714: nothing to earn
+    st.since = Date.now();
+    st.timer = setTimeout(() => amFire(el), AM_DWELL_MS);
+  };
+  const amFire = el => {
+    const st = amState.get(el);
+    if (st) { st.timer = 0; st.since = 0; }
+    // Re-verify at fire time: five seconds is long enough for any
+    // gate to have flipped since the dwell started.
+    if (store.autoMarkRead === false) return;
+    if (document.visibilityState !== 'visible') return;
+    if (!st || !st.on || !el.isConnected) return;
+    if (amNearBottom()) return;
+    setMarked(el, true);
+  };
+  const amOnScreen = en => {
+    // Geometric test, not a bare intersectionRatio: a message
+    // taller than twice the viewport can never reach ratio 0.5
+    // (its ceiling is viewportHeight / itsHeight), so a ratio
+    // threshold alone would make long replies un-markable. On
+    // screen = the visible slice is at least half the message
+    // (short messages) or half the viewport (tall ones).
+    if (!en.isIntersecting || !en.rootBounds) return false;
+    const need = 0.5 * Math.min(en.boundingClientRect.height,
+                                en.rootBounds.height);
+    return need > 0 && en.intersectionRect.height >= need;
+  };
+  const amEntries = entries => {
+    // State-only bookkeeping — no DOM writes in here (a mark is
+    // written only when a dwell fires), and IntersectionObserver
+    // callbacks arrive batched from the browser, so a chat holding
+    // hundreds of message nodes stays cheap.
+    entries.forEach(en => {
+      const st = amState.get(en.target);
+      if (!st) return;
+      if (!amOnScreen(en)) {
+        st.on = false;
+        amStopTimer(st); // left the screen: dwell resets, no credit
+        return;
+      }
+      st.on = true;
+      amStartDwell(en.target); // no-op while a dwell is running
+    });
+  };
+  // Called from refresh() with the current message set. Membership
+  // is reconciled WITHOUT touching live dwell timers: refresh runs
+  // on every mutation batch, and a dwell that reset on each refresh
+  // could never reach five seconds.
+  const syncAutoMark = msgs => {
+    if (store.autoMarkRead === false || !msgs.length) {
+      if (amObserver || amState.size) amTeardown();
+      return;
+    }
+    const s = scrollerEl();
+    if (!s) { amTeardown(); return; }
+    if (amRoot !== s) {
+      // A different scroller element (chat switch, app re-render):
+      // the old view's dwell belongs to a view that no longer
+      // exists — reset rather than leak marks across chats.
+      amTeardown();
+      amRoot = s;
+      amObserver = new IntersectionObserver(amEntries,
+        { root: s, threshold: [0, 0.25, 0.5, 0.75, 1] });
+    }
+    const keep = new Set(msgs);
+    amState.forEach((st, el) => {
+      if (!keep.has(el)) {
+        amStopTimer(st);
+        if (amObserver) amObserver.unobserve(el);
+        amState.delete(el);
+      }
+    });
+    msgs.forEach(el => {
+      if (!amState.has(el)) {
+        amState.set(el, { on: false, timer: 0, since: 0 });
+        amObserver.observe(el);
+      } else {
+        // Self-heal: an element still known on-screen whose dwell
+        // was cleared (bottom visit, hidden tab) restarts it here.
+        const st = amState.get(el);
+        if (st.on) amStartDwell(el);
+      }
+    });
+  };
+  // Reaching the bottom mid-dwell cancels every pending dwell: at
+  // the bottom he is following the live edge, where the
+  // scroll-seen path governs — and a timer started while reading
+  // up-history must not fire down there.
+  document.addEventListener('scroll', e => {
+    if (!amState.size) return;
+    const s = scrollerEl();
+    if (s && e.target === s && amNearBottom()) amClearAllTimers();
+  }, true);
+  // Dwell only accrues while the tab is visible: hiding the tab
+  // breaks the continuity the five seconds are meant to prove.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') amClearAllTimers();
+  });
+  const renderAmToggle = () => {
+    const tgl = ui.panel &&
+      ui.panel.querySelector('[data-muse-ui="am-toggle"]');
+    if (tgl) tgl.checked = store.autoMarkRead !== false;
+  };
+  const setAutoMarkRead = on => {
+    store.autoMarkRead = !!on;
+    storeSave();
+    if (!store.autoMarkRead) amTeardown(); // off: pending dwells die now
+    else syncAutoMark(findMessages());      // on: start watching again
+    renderAmToggle();
   };
 
   // ---- composer helpers ------------------------------------------------
@@ -2365,6 +2705,12 @@
         '<div data-muse-ui="aa-count" style="margin-top:2px"></div>' +
         '<div data-muse-ui="aa-log" style="opacity:.7;font-size:12px">' +
           '</div></div>' +
+      '<div style="margin:8px 0"><b>Auto-mark read</b> ' +
+        '<label style="opacity:.85"><input type="checkbox" ' +
+          'data-muse-ui="am-toggle"> on</label>' +
+        '<div style="opacity:.7;font-size:12px">A message held on ' +
+          'screen for 5 seconds while you are scrolled up is ' +
+          'marked \u2714 read automatically.</div></div>' +
       '<div style="margin:8px 0;display:flex;gap:6px">' +
         '<button data-muse-ui="export">Export</button>' +
         '<button data-muse-ui="import">Import</button></div>';
@@ -2385,6 +2731,7 @@
         renderPresets();
         renderSessions();
         renderAa();
+        renderAmToggle();
         const tgl = panel.querySelector('[data-muse-ui="show-arch"]');
         if (tgl) tgl.checked = !!store.showArchived;
       }
@@ -2438,6 +2785,12 @@
         storeSave();
         renderAa();
         toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
+      });
+    panel.querySelector('[data-muse-ui="am-toggle"]')
+      .addEventListener('change', e => {
+        setAutoMarkRead(e.target.checked);
+        toast('auto-mark read: ' +
+          (store.autoMarkRead ? 'ON' : 'OFF'));
       });
     panel.querySelector('[data-muse-ui="export"]')
       .addEventListener('click', doExport);
@@ -2741,6 +3094,7 @@
     });
     sweepStrayTools(msgs);
     watchSeen(msgs);
+    syncAutoMark(msgs); // v3.25: auto-mark dwell membership
     renderBookmarks();
     updateCollapseBtn();
   };
@@ -2751,6 +3105,7 @@
     if (ck !== currentConv) {
       currentConv = ck;
       dividerPlacedFor = null;
+      amTeardown(); // v3.25: dwell never leaks across chats
       draftRestoredFor = null;
       scrollRestoredFor = null;
       userScrolled = false;
@@ -2806,6 +3161,10 @@
       storeSave();
       renderAa();
       toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
+    });
+    GM_registerMenuCommand('Auto-mark read (5s dwell)', () => {
+      setAutoMarkRead(store.autoMarkRead === false);
+      toast('auto-mark read: ' + (store.autoMarkRead ? 'ON' : 'OFF'));
     });
   }
 
