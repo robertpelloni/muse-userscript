@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.5
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
+// @version      3.24
+// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -10,15 +10,29 @@
 // @grant        GM_setClipboard
 // ==/UserScript==
 (() => {
+  try {
   // v3.2: the script now declares GM_* grants, so Tampermonkey runs it in
   // a sandbox whose Element prototype is NOT the page's. The prototype
   // overrides below must patch the PAGE realm's Element or the page's own
   // scroll calls would slip past them — use unsafeWindow when present.
   const PageElement =
     (typeof unsafeWindow !== 'undefined' && unsafeWindow.Element) || Element;
-  let pin = null; // {el, top, until, hardUntil, anchor, raf, prevAnchor}
+  let pin = null; // {el, top, until, hardUntil, anchor, raf, prevAnchor, armedAt}
   let suppressUntil = 0; // v3.1: yield window after a jump-to-bottom click
-  let enabled = localStorage.getItem('museScrollPin') !== 'off';
+  // v3.6: storage access itself can THROW in some browser profiles
+  // (Edge with storage blocked for the origin raises "Access to
+  // storage is not allowed from this context" on any localStorage
+  // touch). Through v3.5 the boot read below was unguarded, so that
+  // throw aborted this whole block at startup. All localStorage use
+  // in this block now goes through these shims; a blocked store just
+  // means the toggle doesn't persist.
+  const storeGet = k => {
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  };
+  const storeSet = (k, v) => {
+    try { localStorage.setItem(k, v); } catch (e) { /* non-fatal */ }
+  };
+  let enabled = storeGet('museScrollPin') !== 'off';
   const BOTTOM_PX = 80;
   // v3.3: the hold used to be a flat 1200 ms (through v3.2) — shorter
   // than the gap between clicking send and the app scrolling when the
@@ -38,6 +52,14 @@
       const s = getComputedStyle(el);
       if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
           el.scrollHeight > el.clientHeight + 50) {
+        // v3.15: an open panel must never win this pick. Our own
+        // panels are marked data-muse-ui, and overlay panels are
+        // position:fixed — through v3.14 a big open panel could
+        // beat the chat scroller on area, so the pin armed on the
+        // PANEL and the chat jumped to the bottom on send
+        // (Robert's report, Dec 18). Panels are never the chat.
+        if (el.closest && el.closest('[data-muse-ui]')) return;
+        if (s.position === 'fixed') return;
         const a = el.clientWidth * el.clientHeight;
         if (a > area) { area = a; best = el; }
       }
@@ -50,15 +72,22 @@
 
   const unpin = () => {
     if (!pin) return;
-    if (pin.raf) cancelAnimationFrame(pin.raf);
-    if (pin.el && pin.el.isConnected)
-      pin.el.style.overflowAnchor = pin.prevAnchor || '';
+    const p = pin;
+    // v3.6: release the state FIRST. Through v3.5, pin was nulled only
+    // after the visual cleanup ran — a throw in the v3.5 save-point
+    // visuals would have left a zombie pin whose scroll overrides keep
+    // swallowing the app's scrolls (which reads exactly as "the
+    // bottom button does nothing"). State first, visuals second, and
+    // the visuals are individually guarded.
+    pin = null;
+    if (p.raf) cancelAnimationFrame(p.raf);
+    if (p.el && p.el.isConnected)
+      p.el.style.overflowAnchor = p.prevAnchor || '';
     // v3.5: every release path funnels through here — deliberate scroll
     // gesture, jump-to-bottom, Alt+P toggle, expiry — so the save-point
     // visuals clear here too.
-    clearPinHighlight();
-    removePinRail();
-    pin = null;
+    try { clearPinHighlight(); } catch (e) { /* visuals only */ }
+    try { removePinRail(); } catch (e) { /* visuals only */ }
   };
 
   // Re-assert the pinned position every animation frame. rAF callbacks run
@@ -135,13 +164,18 @@
       if (el) {
         pin.el = el;
         pin.anchor = null; // the anchor belonged to the old tree
-        syncPinHighlight(); // v3.5: no anchor, no highlight
+        // v3.5: no anchor, no highlight. v3.6: guarded — a visual
+        // fault must never kill the hold loop.
+        try { syncPinHighlight(); } catch (e) { /* visuals only */ }
         pin.prevAnchor = el.style.overflowAnchor;
         el.style.overflowAnchor = 'none';
       }
     }
     if (pin.el.isConnected) restorePin();
-    updatePinRail(); // v3.5: per-frame, so the tick tracks everything
+    // v3.5: per-frame, so the tick tracks everything. v3.6: guarded —
+    // if the rail update ever threw, the rAF chain below would never
+    // be re-registered and the pin would freeze mid-hold.
+    try { updatePinRail(); } catch (e) { /* visuals only */ }
     pin.raf = requestAnimationFrame(holdFrame);
   };
 
@@ -154,7 +188,7 @@
     const now = Date.now();
     if (!pin) {
       pin = { el, top: el.scrollTop, until: now + PIN_BASE_MS,
-              hardUntil: now + PIN_MAX_MS, raf: 0,
+              hardUntil: now + PIN_MAX_MS, raf: 0, armedAt: now,
               anchor: captureAnchor(el),
               prevAnchor: el.style.overflowAnchor };
       // Neutralize the browser's own scroll anchoring on the chat scroller
@@ -164,13 +198,88 @@
     } else {
       pin.top = el.scrollTop;
       pin.anchor = captureAnchor(el);
+      pin.armedAt = now; // v3.24: a re-arm restarts the momentum grace
       if (now + PIN_BASE_MS > pin.until) pin.until = now + PIN_BASE_MS;
     }
     // v3.5: (re)point the highlight + rail at the — possibly new —
     // anchor. On a refresh this is what makes the highlight follow a
-    // re-anchor.
-    syncPinHighlight();
-    updatePinRail();
+    // re-anchor. v3.6: guarded as a unit — armPin runs inside the
+    // document click handler chain, and a visualization fault must
+    // never propagate into (or out of) it.
+    try { syncPinHighlight(); updatePinRail(); }
+    catch (e) { /* visuals only */ }
+  };
+
+  // v3.24: hold the reading position when a NEW MESSAGE ARRIVES while
+  // Robert is scrolled up reading. Through v3.23 the pin only armed on
+  // OUTGOING actions (send click, Enter, submit, choice click) -- an
+  // incoming message (a reply landing, a background handoff arriving)
+  // found no pin armed, the app scrolled to the bottom, and nothing
+  // restored him (Robert's report, Dec 19: "jumped to bottom new
+  // message didn't go back up to top"). Calling armPin() when the
+  // mutation fires would be too late: the app may already have
+  // scrolled, so armPin would capture the BOTTOM as the position to
+  // hold. Instead the reading position is tracked continuously while
+  // he reads, and the mutation observer (below) arms a pin FROM that
+  // remembered position when an arrival displaces the view.
+  let lastRead = null; // {el, top, anchor, at} -- pre-arrival position
+  let lastReadTimer = 0;
+  // While an arrival is landing, the app's own scroll-to-bottom must
+  // not be recorded as a new reading position: in-scroller mutations
+  // freeze tracking briefly (the observer sets this), and a deferred
+  // check (scheduleArrivalCheck) arms the hold once the app's scroll
+  // has actually happened -- a single short reply may produce only
+  // one mutation batch, fired BEFORE the app scrolls.
+  let arrivalGuardUntil = 0;
+  let arrivalCheckTimer = 0;
+  const noteReadPos = () => {
+    if (pin) return; // the pin itself is the position while it holds
+    if (Date.now() < arrivalGuardUntil) return; // arrival still landing
+    if (Date.now() < suppressUntil) { lastRead = null; return; }
+    const el = scroller();
+    if (!el) return;
+    if (nearBottom(el)) { lastRead = null; return; } // following the reply: no hold
+    lastRead = { el, top: el.scrollTop, anchor: captureAnchor(el),
+                 at: Date.now() };
+  };
+  const noteReadPosThrottled = () => {
+    const now = Date.now();
+    if (now - lastReadTimer < 150) return;
+    lastReadTimer = now;
+    noteReadPos();
+  };
+  // Arm a pin from the remembered reading position. NOT armPin():
+  // that would re-capture whatever position the app has already
+  // moved to -- the bottom -- and hold him there instead.
+  const armPinFromLastRead = () => {
+    if (!enabled || pin || !lastRead) return;
+    if (Date.now() < suppressUntil) return;
+    if (Date.now() - lastRead.at > 10 * 60 * 1000) return; // stale
+    const el = lastRead.el;
+    if (!el.isConnected) { lastRead = null; return; }
+    const now = Date.now();
+    pin = { el, top: lastRead.top, until: now + PIN_BASE_MS,
+            hardUntil: now + PIN_MAX_MS, raf: 0, armedAt: now,
+            anchor: lastRead.anchor,
+            prevAnchor: el.style.overflowAnchor };
+    el.style.overflowAnchor = 'none';
+    pin.raf = requestAnimationFrame(holdFrame);
+    try { syncPinHighlight(); updatePinRail(); }
+    catch (e) { /* visuals only */ }
+  };
+  const scheduleArrivalCheck = () => {
+    if (arrivalCheckTimer) return;
+    arrivalCheckTimer = setTimeout(() => {
+      arrivalCheckTimer = 0;
+      if (pin || !lastRead) return;
+      if (!enabled || Date.now() < suppressUntil) return;
+      if (Date.now() - lastRead.at > 10 * 60 * 1000) return; // stale
+      if (lastRead.el.isConnected &&
+          lastRead.el.scrollTop > lastRead.top + 40) {
+        armPinFromLastRead();
+        if (pin) restorePin();
+      }
+    }, 350);
   };
 
   // ---- save-point visualization (v3.5) --------------------------------
@@ -334,7 +443,7 @@
   document.addEventListener('keydown', e => {
     if (e.altKey && e.key.toLowerCase() === 'p') {
       enabled = !enabled;
-      localStorage.setItem('museScrollPin', enabled ? 'on' : 'off');
+      storeSet('museScrollPin', enabled ? 'on' : 'off');
       if (!enabled) unpin();
       toast('scroll-pin: ' + (enabled ? 'ON' : 'OFF'));
       return;
@@ -363,6 +472,22 @@
     [el.getAttribute && el.getAttribute('aria-label'),
      el.getAttribute && el.getAttribute('title'),
      el.textContent].filter(Boolean).join(' ');
+  // v3.8: shared by isBottomControl and isChoiceControl — true when
+  // the button lives in the composer bar: the first ancestor that
+  // contains the composer is a short (<=300px) element. For buttons
+  // elsewhere in the chat column, the first composer-bearing ancestor
+  // is the tall column itself, which does not count.
+  const isComposerBarButton = btn => {
+    let node = btn.parentElement;
+    for (let i = 0; i < 6 && node; i++, node = node.parentElement) {
+      if (node.querySelector &&
+          node.querySelector('[contenteditable], textarea')) {
+        const nr = node.getBoundingClientRect();
+        return nr.height > 0 && nr.height <= 300;
+      }
+    }
+    return false;
+  };
   const isBottomControl = target => {
     if (!target.closest) return false;
     const btn = target.closest('button, [role="button"], a');
@@ -373,6 +498,13 @@
     // chat scroller's viewport is the scroll-to-bottom affordance.
     const pos = getComputedStyle(btn).position;
     if (pos !== 'absolute' && pos !== 'fixed' && pos !== 'sticky') return false;
+    // v3.6: a floating SEND button inside a composer overlay also sits
+    // in this band (the v3.3 hazard that originally pushed this check
+    // behind send detection). Discriminate by containment instead of
+    // check order: a button in the composer bar belongs to the
+    // composer — leave it to send detection. (v3.8: the walk itself
+    // now lives in isComposerBarButton, shared with choice detection.)
+    if (isComposerBarButton(btn)) return false;
     const el = (pin && pin.el) || scroller();
     if (!el) return false;
     const br = btn.getBoundingClientRect(), sr = el.getBoundingClientRect();
@@ -419,8 +551,37 @@
     if (target.closest('[data-muse-ui]')) return false; // our own panels
     const btn = target.closest('button, [role="button"]');
     if (!btn) return false;
+    if (isComposerBarButton(btn)) return false; // composer's own buttons
     const el = scroller();
-    return !!el && el.contains(btn);
+    if (!el || !el.contains(btn)) return false;
+    // v3.8: a choice option always carries its reply text — an
+    // icon-only button is never a choice (the jump-to-bottom control
+    // is icon-only; send detection handles the composer's). Through
+    // v3.7 the floating exclusion below also rejected the choice
+    // widget itself: the options bar is a sticky/floating overlay at
+    // the bottom of the viewport, so choice clicks never armed the
+    // pin — and worse, the geometric bottom test (which runs earlier)
+    // claimed them as jump-to-bottom clicks and actively released it.
+    if (!(btn.textContent || '').trim()) return false;
+    const pos = getComputedStyle(btn).position;
+    if (pos === 'absolute' || pos === 'fixed' || pos === 'sticky') {
+      // A floating TEXT button is a choice only in choice-widget
+      // shape: a group of option buttons, or one wide pill. A lone
+      // small floating chip stays with the bottom/send classifiers.
+      const br = btn.getBoundingClientRect();
+      if (br.width >= 100 && br.width >= 2 * br.height) return true;
+      let node = btn.parentElement;
+      for (let i = 0; i < 3 && node; i++, node = node.parentElement) {
+        if (node.querySelectorAll &&
+            node.querySelectorAll('button, [role="button"]').length >= 2)
+          return true;
+      }
+      return false;
+    }
+    // v3.6 (retained for in-flow buttons): choice options are in-flow
+    // message content; any in-flow text button inside the scroller
+    // qualifies, as through v3.5.
+    return true;
   };
   document.addEventListener('click', e => {
     const btn = e.target.closest &&
@@ -432,27 +593,54 @@
       // scroll to the bottom can complete without being fought, even if
       // some other handler tries to arm a pin during the animation.
       suppressUntil = Date.now() + 2500;
+      lastRead = null; // v3.24: deliberate jump -- no arrival hold
       return;
     }
-    // v3.3: send detection BEFORE the geometric bottom fallback. An
-    // absolutely-positioned send button in a composer overlaying the
-    // scroller's bottom band could otherwise be misread as the
-    // jump-to-bottom control — which unpins AND suppresses the pin for
-    // 2.5 s, i.e. clicking send actively caused the jump.
-    if (isSendControl(e.target)) { armPin(); return; }
-    // v3.4: a click on a choice-selector option submits it as a message
-    // — arm the pin like a send. Real user clicks only (isTrusted): the
-    // v3.4 auto-approve module clicks approval buttons programmatically
-    // inside the scroller, and those clicks must not arm the pin as a
-    // side effect. Placed before the geometric bottom fallback for the
-    // same reason send detection is (v3.3): an option button near the
-    // scroller's bottom band must not be misread as jump-to-bottom.
+    // v3.8: choice detection runs BEFORE the geometric bottom test.
+    // Through v3.7 the order was: labelled bottom, geometric bottom,
+    // send, choice — and the choice widget is a sticky/floating bar
+    // of text buttons overlapping the scroller's bottom band, so the
+    // geometric test claimed every choice click as a jump-to-bottom
+    // click (unpin + suppress), while isChoiceControl's own floating
+    // exclusion would have rejected the widget anyway. Clicking a
+    // choice therefore not only failed to arm the pin, it actively
+    // released it, and the app's post-submit scroll jumped the view
+    // to the bottom unopposed. isChoiceControl now positively
+    // identifies the widget (visible reply text; floating ones must
+    // be grouped or pill-shaped; composer-bar buttons excluded), so
+    // it can safely run first. The v3.6 bottom-button fix is NOT
+    // regressed: the jump-to-bottom control is icon-only (no visible
+    // text -> never a choice) or bottom-labelled (the branch above
+    // already released it), and a floating send button lives in the
+    // composer bar, which choice detection excludes — it still falls
+    // through to send detection below.
+    // Real user clicks only (isTrusted): the v3.4 auto-approve module
+    // clicks approval buttons programmatically inside the scroller,
+    // and those clicks must not arm the pin as a side effect.
     if (e.isTrusted && isChoiceControl(e.target)) { armPin(); return; }
+    // (Historical, v3.3–v3.5: send detection ran BEFORE the geometric
+    // bottom fallback, so an absolutely-positioned send button in a
+    // composer overlaying the scroller's bottom band could not be
+    // misread as jump-to-bottom. v3.6 below supersedes the ordering:
+    // the composer-bar exclusion inside isBottomControl now carries
+    // that protection.)
+    // v3.6: the geometric bottom test runs BEFORE send detection.
+    // Through v3.5, an icon-only jump-to-bottom button (no label text
+    // for BOTTOM_RE to match) fell through to isSendControl's
+    // composer-ancestor walk or v3.4's isChoiceControl and ARMED the
+    // pin — after which the pin's per-frame restore and its
+    // scrollTo/scrollBy/scrollIntoView overrides fought the app's
+    // jump for the whole pin window, so the bottom button "did
+    // nothing". isBottomControl itself now excludes buttons living
+    // in the composer bar, so the v3.3 floating-send hazard stays
+    // covered without relying on order.
     if (isBottomControl(e.target)) {
       unpin();
       suppressUntil = Date.now() + 2500;
+      lastRead = null; // v3.24: deliberate jump -- no arrival hold
       return;
     }
+    if (isSendControl(e.target)) { armPin(); return; }
     // v3.1: only a SEND click arms the pin from the mouse. v3.0 armed on
     // ANY button click, which is what let an undetected jump-to-bottom
     // click (or any other control) pin the view in place.
@@ -471,36 +659,108 @@
     }
   }, true);
 
+  // v3.24: track the reading position as he scrolls (throttled), so
+  // an incoming message has a pre-arrival position to hold. While a
+  // pin is active the pin itself is the position -- tracking stands
+  // down.
+  document.addEventListener('scroll', e => {
+    if (pin) return;
+    if (e.target && e.target.nodeType === 1) noteReadPosThrottled();
+  }, true);
+
   // Any deliberate user scroll gesture releases the pin at once.
+  // v3.24 MOMENTUM GRACE (Robert's diagnosis, Dec 19: "i think i was
+  // scrolling while clicked"): wheel/touchmove/scrollbar events that
+  // land within 400 ms of the pin being armed are momentum from the
+  // scroll that PRECEDED the click, not a deliberate post-click
+  // scroll-away -- through v3.23 they unpinned the just-armed pin
+  // instantly and the app's post-click scroll jumped to the bottom
+  // unopposed. Inside the grace they do not release. The grace does
+  // NOT blunt a real scroll-away: after 400 ms the same gesture
+  // releases exactly as before -- the user simply scrolls again.
+  // (lastRead clearing is NOT graced: a gesture still means "I am
+  // moving" for position tracking.)
+  const gestureReleasesPin = () =>
+    !pin || Date.now() - (pin.armedAt || 0) >= 400;
   ['wheel', 'touchmove'].forEach(ev =>
-    document.addEventListener(ev, () => { unpin(); }, { capture: true, passive: true }));
+    document.addEventListener(ev, () => {
+      lastRead = null;
+      if (gestureReleasesPin()) unpin();
+    }, { capture: true, passive: true }));
   document.addEventListener('mousedown', e => {
-    if (pin && e.target === pin.el) unpin(); // scrollbar drag
+    if (pin && e.target === pin.el && gestureReleasesPin()) unpin(); // scrollbar drag
   }, true);
 
   // Backstop: keep the v2.0 DOM-mutation restore as well. v3.3: DOM
   // changes inside the scroller are post-send activity (the exchange
   // rendering, the reply streaming) and extend the hold — this is what
   // keeps the pin alive until the app's delayed scroll-to-bottom lands.
-  new MutationObserver(muts => {
-    if (!pin) return;
+  const pinObserver = new MutationObserver(muts => {
+    if (!pin) {
+      // v3.24: no pin armed -- this may be an incoming message landing
+      // while Robert is scrolled up. If content was added inside the
+      // scroller, freeze position tracking while the arrival lands
+      // and, if the app has already displaced the view from the
+      // remembered reading position (the jump to the bottom), arm a
+      // pin from that position so the hold machinery restores him.
+      // If the app's scroll has not landed yet, the deferred check
+      // catches it. Streaming growth then extends this pin through
+      // the normal noteActivity path, capped by PIN_MAX_MS.
+      if (enabled && lastRead && lastRead.el.isConnected &&
+          Date.now() >= suppressUntil &&
+          Date.now() - lastRead.at <= 10 * 60 * 1000 &&
+          muts.some(m => lastRead.el.contains(m.target))) {
+        arrivalGuardUntil = Date.now() + 1200;
+        if (lastRead.el.scrollTop > lastRead.top + 40) {
+          armPinFromLastRead();
+          if (pin) restorePin();
+        } else {
+          scheduleArrivalCheck();
+        }
+      }
+      return;
+    }
     if (Date.now() >= pin.until) { unpin(); return; }
     // v3.5: if the app re-rendered and replaced the anchor element,
     // re-find its equivalent by text hash + index and move the
     // highlight (and the anchor) to it; if it can't be re-found, drop
     // the highlight — the pin keeps holding by scrollTop alone.
     if (pin.anchor && !pin.anchor.el.isConnected) {
-      const found = findAnchorByKey(pin.anchor);
-      pin.anchor = found
-        ? { el: found, offset: pin.anchor.offset,
-            hash: pin.anchor.hash, index: pin.anchor.index }
-        : null;
-      syncPinHighlight();
+      // v3.6: the whole re-find + highlight move is guarded — it is
+      // visualization bookkeeping and must never break the observer's
+      // real work (activity extension + restore) below.
+      try {
+        const found = findAnchorByKey(pin.anchor);
+        pin.anchor = found
+          ? { el: found, offset: pin.anchor.offset,
+              hash: pin.anchor.hash, index: pin.anchor.index }
+          : null;
+        syncPinHighlight();
+      } catch (e) { /* visuals only */ }
     }
     if (pin.el.isConnected &&
         muts.some(m => pin.el.contains(m.target))) noteActivity();
     restorePin();
-  }).observe(document.body, { childList: true, subtree: true });
+  });
+  // v3.19: arm the observer against a body that exists. The
+  // unguarded observe(document.body) used to throw when the
+  // body lagged the script on a fresh load, and the throw took
+  // the whole module down with it — the scrollTo/scrollBy/
+  // scrollIntoView overrides below never got installed.
+  const armPinObserver = () => {
+    if (document.body) {
+      pinObserver.observe(document.body,
+        { childList: true, subtree: true });
+      return true;
+    }
+    return false;
+  };
+  if (!armPinObserver()) {
+    const iv = setInterval(() => {
+      if (armPinObserver()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
 
   const origIntoView = PageElement.prototype.scrollIntoView;
   PageElement.prototype.scrollIntoView = function (...args) {
@@ -536,6 +796,10 @@
     document.body.appendChild(d);
     setTimeout(() => d.remove(), 1200);
   }
+    console.info('[muse] module scroll-pin ready');
+  } catch (e) {
+    console.error('[muse] module scroll-pin init failed:', e);
+  }
 })();
 
 // ======================================================================
@@ -552,6 +816,7 @@
 // each chat in a new tab with the message on your clipboard.
 // ======================================================================
 (() => {
+  try {
   const LS_CHATS = 'museBroadcastChats';
   const LS_TPL = 'museBroadcastTemplate';
   const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -589,14 +854,22 @@
     } catch (e) { /* fall through to seed */ }
     return SEED.map(([name, id, on]) => ({ name, id, on: !!on }));
   };
-  const saveChats = chats =>
-    localStorage.setItem(LS_CHATS, JSON.stringify(chats));
+  // v3.6: guarded like loadChats/loadTpl — in a profile where
+  // localStorage access throws, an unguarded setItem inside a panel
+  // handler (checkbox change, all/none, edit-save) killed the handler
+  // mid-flight and left the panel looking dead.
+  const saveChats = chats => {
+    try { localStorage.setItem(LS_CHATS, JSON.stringify(chats)); }
+    catch (e) { /* blocked storage: list just doesn't persist */ }
+  };
   const loadTpl = () => {
     try { return JSON.parse(localStorage.getItem(LS_TPL) || 'null'); }
     catch (e) { return null; }
   };
-  const saveTpl = tpl =>
-    localStorage.setItem(LS_TPL, JSON.stringify(tpl));
+  const saveTpl = tpl => {
+    try { localStorage.setItem(LS_TPL, JSON.stringify(tpl)); }
+    catch (e) { /* blocked storage: template just doesn't persist */ }
+  };
 
   // ---- request capture (learn mode) ----------------------------------
   let learning = null; // {token, done}
@@ -637,6 +910,43 @@
   // PAGE's fetch/XHR, not the sandbox's, or it would never see a send.
   const pageWindow =
     (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
+
+  // v3.20: a send body is not always a plain string in init.body.
+  // Through v3.19 that was the ONLY shape the watcher read, so a send
+  // wrapped in a Request object (or URLSearchParams / FormData / Blob /
+  // ArrayBuffer) sailed past invisible and the panel sat on
+  // "Learning…" forever — exactly what Robert hit twice on Dec 19.
+  // bodyToText normalizes every shape to text for token matching.
+  // FormData is serialized urlencoded (and the replay header fixed up
+  // in considerCapture's caller) — best effort; a multipart-only
+  // endpoint would still need the Open-tabs fallback.
+  const bodyToText = async body => {
+    try {
+      if (body == null) return null;
+      if (typeof body === 'string') return body;
+      if (typeof URLSearchParams !== 'undefined' &&
+          body instanceof URLSearchParams) return body.toString();
+      if (typeof FormData !== 'undefined' && body instanceof FormData) {
+        const p = new URLSearchParams();
+        body.forEach((v, k) => { if (typeof v === 'string') p.append(k, v); });
+        return p.toString();
+      }
+      if (typeof Blob !== 'undefined' && body instanceof Blob)
+        return await body.text();
+      if (body instanceof ArrayBuffer)
+        return new TextDecoder().decode(body);
+      if (ArrayBuffer.isView && ArrayBuffer.isView(body))
+        return new TextDecoder().decode(body);
+    } catch (e) { /* unreadable body: not our capture */ }
+    return null;
+  };
+  const noteSeen = kind => {
+    if (learning && !learning.done) {
+      learning.seen = learning.seen || {};
+      learning.seen[kind] = (learning.seen[kind] || 0) + 1;
+    }
+  };
+
   const origFetch = pageWindow.fetch;
   pageWindow.fetch = function (input, init) {
     try {
@@ -645,14 +955,25 @@
           (input && input.method) || 'GET';
         const url = typeof input === 'string' ? input :
           (input && input.url) || '';
-        const body = init && typeof init.body === 'string' ? init.body : null;
         let headers = {};
         try {
-          const h = (init && init.headers) ||
-            (input && input.headers);
+          const h = (init && init.headers) || (input && input.headers);
           if (h) new Headers(h).forEach((v, k) => { headers[k] = v; });
         } catch (e) { /* headers optional */ }
-        if (body) considerCapture(method, url, headers, body);
+        if (/^(POST|PUT|PATCH)$/i.test(method)) noteSeen('fetch');
+        // Clone a Request BEFORE the original call consumes its body.
+        let reqText = null;
+        if ((!init || init.body == null) && input &&
+            typeof input.clone === 'function') {
+          try { reqText = input.clone().text(); } catch (e) { /* ignore */ }
+        }
+        const initBody = init ? init.body : null;
+        Promise.resolve()
+          .then(() => initBody != null ? bodyToText(initBody) : reqText)
+          .then(body => {
+            if (body) considerCapture(method, url, headers, body);
+          })
+          .catch(() => { /* capture must never break the page */ });
       }
     } catch (e) { /* capture must never break the page */ }
     return origFetch.apply(this, arguments);
@@ -661,13 +982,64 @@
   const origXhrSend = pageWindow.XMLHttpRequest.prototype.send;
   pageWindow.XMLHttpRequest.prototype.send = function (body) {
     try {
-      if (learning && !learning.done && typeof body === 'string') {
-        considerCapture(this.__bcMethod || 'POST', this.__bcUrl || '',
-                        {}, body);
+      if (learning && !learning.done) {
+        noteSeen('xhr');
+        const method = this.__bcMethod || 'POST';
+        const url = this.__bcUrl || '';
+        bodyToText(body).then(text => {
+          if (text) considerCapture(method, url, {}, text);
+        }).catch(() => { /* ignore */ });
       }
     } catch (e) { /* ignore */ }
     return origXhrSend.apply(this, arguments);
   };
+
+  // v3.20: sendBeacon is another shape a send can take.
+  try {
+    const nav = pageWindow.navigator;
+    if (nav && typeof nav.sendBeacon === 'function') {
+      const origBeacon = nav.sendBeacon.bind(nav);
+      nav.sendBeacon = function (url, data) {
+        try {
+          if (learning && !learning.done) {
+            noteSeen('beacon');
+            bodyToText(data).then(text => {
+              if (text) considerCapture('POST', String(url), {}, text);
+            }).catch(() => { /* ignore */ });
+          }
+        } catch (e) { /* ignore */ }
+        return origBeacon(url, data);
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // v3.20: if the send travels over a WebSocket there is no HTTP
+  // request to template — say so plainly instead of sitting on
+  // "Learning…" forever. The Open-tabs fallback remains the route.
+  try {
+    const WS = pageWindow.WebSocket;
+    if (WS && WS.prototype && typeof WS.prototype.send === 'function') {
+      const origWsSend = WS.prototype.send;
+      WS.prototype.send = function (data) {
+        try {
+          if (learning && !learning.done) {
+            noteSeen('websocket');
+            bodyToText(data).then(text => {
+              if (text && learning && !learning.done &&
+                  text.includes(learning.token)) {
+                learning.done = true;
+                if (ui.statusEl) ui.statusEl.textContent =
+                  'That send traveled over a WebSocket — there is no ' +
+                  'HTTP request to learn, so broadcast replay cannot ' +
+                  'use it. Use "Open tabs instead" for broadcast.';
+              }
+            }).catch(() => { /* ignore */ });
+          }
+        } catch (e) { /* ignore */ }
+        return origWsSend.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
   const origXhrOpen = pageWindow.XMLHttpRequest.prototype.open;
   pageWindow.XMLHttpRequest.prototype.open = function (method, url) {
     this.__bcMethod = method; this.__bcUrl = url;
@@ -823,8 +1195,27 @@
     ui.learnBtn.addEventListener('click', () => {
       const token = 'BROADCAST-LEARN-' +
         Math.random().toString(36).slice(2, 8).toUpperCase();
-      learning = { token, done: false };
+      learning = { token, done: false, seen: {} };
       renderStatus();
+      // v3.20: never sit on "Learning…" forever with no word. After
+      // 90 s with no capture, report what the watcher DID see, so a
+      // failure distinguishes "app keeps a private fetch copy" (saw
+      // nothing) from "send took another shape" (saw traffic).
+      const mine = learning;
+      setTimeout(() => {
+        if (learning !== mine || mine.done) return;
+        const seen = Object.entries(mine.seen || {})
+          .map(([k, v]) => k + '×' + v).join(', ');
+        ui.statusEl.textContent = 'Still not learned after 90 s. ' +
+          (seen
+            ? 'The watcher saw outgoing traffic (' + seen + ') but ' +
+              'none carried the token in a readable body. '
+            : 'The watcher saw NO outgoing sends at all — the app ' +
+              'may hold a private copy of fetch from before this ' +
+              'script loaded, which no userscript hook can see. ') +
+          'Click "Learn send action" to retry in this same tab ' +
+          '(no reload), or use "Open tabs instead".';
+      }, 90000);
     });
 
     ui.sendBtn.addEventListener('click', async () => {
@@ -874,8 +1265,34 @@
     });
   };
 
-  if (document.body) build();
-  else document.addEventListener('DOMContentLoaded', build);
+  // v3.19: build() is one-shot; the DOMContentLoaded fallback
+  // could never fire at document-idle, and a hydration / route
+  // teardown that removed the button left broadcast dead for
+  // the session (every broadcast click just toasted "not
+  // ready"). Arm against a late body and re-build on actual
+  // disappearance. (The button being display:none — hidden by
+  // the v3.10 module — still counts as alive.)
+  const bcArm = () => {
+    if (document.body) { build(); return true; }
+    return false;
+  };
+  if (!bcArm()) {
+    const iv = setInterval(() => {
+      if (bcArm()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
+  setInterval(() => {
+    if (!document.body) return;
+    const alive = [...document.querySelectorAll('button')]
+      .some(b => b.textContent &&
+                 b.textContent.indexOf('📣') !== -1);
+    if (!alive) build();
+  }, 3000);
+    console.info('[muse] module broadcast (v3.0) ready');
+  } catch (e) {
+    console.error('[muse] module broadcast (v3.0) init failed:', e);
+  }
 })();
 
 // ======================================================================
@@ -895,39 +1312,95 @@
 //
 // STORAGE: one object in Tampermonkey storage (GM_setValue/GM_getValue,
 // key 'museToolboxV1') so Tampermonkey's own sync carries everything;
-// localStorage under the same key is the fallback when GM_* is absent.
+// localStorage under the same key is the fallback when GM_* is absent,
+// and a fallback-era localStorage copy is migrated into GM on sight.
+// v3.7: explicit actions (✔/★/preset/import) write synchronously and
+// any pending debounced write flushes on pagehide — through v3.6 the
+// 250 ms debounce was the only path, so a refresh inside the window
+// lost the change. A store that exists but cannot be read/parsed
+// blocks writes instead of being overwritten by fresh defaults.
 // ======================================================================
 (() => {
+  try {
   const STORE_KEY = 'museToolboxV1';
   const hasGM = typeof GM_setValue === 'function' &&
                 typeof GM_getValue === 'function';
-  const storeLoad = () => {
+  const emptyStore = () => ({ marks: {}, presets: {}, bookmarks: {},
+    sessions: {}, drafts: {}, lastSeen: {}, scrollPos: {},
+    showArchived: false, autoApprove: true, aaTotal: 0, aaLog: [] });
+  // v3.7: the load outcome matters. parseStore returns the stored
+  // object, undefined when nothing is stored under the key, or null
+  // when a value EXISTS but cannot be parsed. Through v3.6 all three
+  // collapsed into "use fresh defaults" — and the first automatic
+  // storeSave afterwards (scroll position, last-seen, auto-approve)
+  // overwrote the real on-disk store with those defaults, so one bad
+  // boot permanently erased every mark and bookmark. Now a corrupt
+  // or unreadable store flips storeWritable off: the in-memory
+  // defaults still drive the UI for the session, but nothing is
+  // written back over data we failed to read.
+  let storeWritable = true;
+  const parseStore = raw => {
+    if (raw == null || raw === '') return undefined;
+    if (typeof raw === 'object') return raw;
     try {
-      const raw = hasGM ? GM_getValue(STORE_KEY, null)
-                        : localStorage.getItem(STORE_KEY);
-      const obj = raw ? JSON.parse(raw) : null;
-      if (obj && typeof obj === 'object') return Object.assign({
-        marks: {}, presets: {}, bookmarks: {}, sessions: {},
-        drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false,
-        autoApprove: true, aaTotal: 0, aaLog: []
-      }, obj);
-    } catch (e) { /* fall through to empty store */ }
-    return { marks: {}, presets: {}, bookmarks: {}, sessions: {},
-             drafts: {}, lastSeen: {}, scrollPos: {}, showArchived: false,
-             autoApprove: true, aaTotal: 0, aaLog: [] };
+      const obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object') ? obj : null;
+    } catch (e) { return null; }
+  };
+  const storeLoad = () => {
+    let raw = null;
+    if (hasGM) {
+      try { raw = GM_getValue(STORE_KEY, null); }
+      catch (e) { storeWritable = false; }
+    }
+    let obj = parseStore(raw);
+    if (obj === null) storeWritable = false; // GM copy exists, unreadable
+    if (obj === undefined) {
+      // Nothing in GM (or no GM at all): look in the localStorage
+      // fallback. Sessions that ran without GM — a manager without
+      // the legacy grants, pre-grant builds — left their data there,
+      // and through v3.6 it was simply ignored once GM read empty.
+      // v3.7 adopts it and migrates it into GM.
+      let lsRaw = null;
+      try { lsRaw = localStorage.getItem(STORE_KEY); }
+      catch (e) { /* blocked storage: no fallback copy to adopt */ }
+      obj = parseStore(lsRaw);
+      if (obj === null && lsRaw != null) storeWritable = false;
+      if (obj && hasGM) {
+        try { GM_setValue(STORE_KEY, JSON.stringify(obj)); }
+        catch (e) { /* migration is best-effort; load already has it */ }
+      }
+    }
+    return obj ? Object.assign(emptyStore(), obj) : emptyStore();
   };
   let store = storeLoad();
   let saveTimer = 0;
+  const writeStoreNow = () => {
+    if (!storeWritable) return;
+    try {
+      const raw = JSON.stringify(store);
+      if (hasGM) GM_setValue(STORE_KEY, raw);
+      else localStorage.setItem(STORE_KEY, raw);
+    } catch (e) { /* storage full/blocked: features degrade, page fine */ }
+  };
   const storeSave = () => {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try {
-        const raw = JSON.stringify(store);
-        if (hasGM) GM_setValue(STORE_KEY, raw);
-        else localStorage.setItem(STORE_KEY, raw);
-      } catch (e) { /* storage full/blocked: features degrade, page fine */ }
-    }, 250);
+    saveTimer = setTimeout(() => { saveTimer = 0; writeStoreNow(); }, 250);
   };
+  // v3.7: synchronous flush for explicit user actions (✔, ★, preset
+  // save, import) and for page teardown. Through v3.6 the 250 ms
+  // debounce above was the ONLY write path and nothing flushed on
+  // unload — mark a message complete, refresh inside the window, and
+  // the write died with the page: "doesn't keep between refresh."
+  const storeFlush = () => {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    writeStoreNow();
+  };
+  window.addEventListener('pagehide', storeFlush);
+  window.addEventListener('beforeunload', storeFlush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') storeFlush();
+  });
 
   const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   const convKey = () => {
@@ -935,20 +1408,63 @@
     return m ? 'chat:' + m[0].toLowerCase() : 'path:' + location.pathname;
   };
 
-  // Same "largest scrollable element" heuristic the pin block uses (that
-  // copy is closure-private, so the toolbox keeps its own).
+  // v3.9: the candidate pool is scoped to the conversation column,
+  // anchored on the composer. Through v3.8 this scanned the WHOLE
+  // document for the largest scrollable element — but the chat-list
+  // sidebar is a large scrollable element too, and it won whenever
+  // the open conversation was short (its scroller not overflowing,
+  // so it failed the +50 overflow test) or simply smaller than the
+  // sidebar. findMessages() then took the sidebar's chat rows as
+  // "messages" and refresh() injected ✔/★ next to "Main chat".
+  // The sidebar never contains the composer, so anchoring on it
+  // excludes the sidebar by construction: walk up from the composer
+  // and stop at the first ancestor whose subtree holds a scrollable
+  // element — that ancestor is the conversation column (or the
+  // scroller itself, when the composer sits inside it). No composer
+  // on the page means no conversation is open and nothing is marked.
+  // (findComposer is defined further down in this block; scrollerEl
+  // is only invoked at runtime, after the whole block has run.)
   const scrollerEl = () => {
-    let best = null, area = 0;
-    document.querySelectorAll('div, main, section').forEach(el => {
-      if (el.closest('[data-muse-ui]')) return;
+    const ed = findComposer();
+    if (!ed) return null;
+    const scrollable = el => {
+      if (el.closest('[data-muse-ui]')) return false;
       const s = getComputedStyle(el);
-      if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
-          el.scrollHeight > el.clientHeight + 50) {
+      return s.overflowY === 'auto' || s.overflowY === 'scroll';
+    };
+    // Safety net: a chat-navigation list (the sidebar's defining
+    // content — many links to other chats, the same signal
+    // scanSessions uses to find the sidebar) is never the message
+    // list. Only consulted when a non-nav candidate exists in the
+    // same pool, so a message that merely contains a chat link
+    // can't disqualify its own scroller.
+    const navLike = el =>
+      el.querySelectorAll('a[href*="/chat/"]').length >= 3;
+    let node = ed.parentElement;
+    for (let depth = 0; node && depth < 12; depth++,
+         node = node.parentElement) {
+      const pool = [];
+      if (scrollable(node)) pool.push(node);
+      node.querySelectorAll('div, main, section').forEach(el => {
+        if (scrollable(el)) pool.push(el);
+      });
+      if (!pool.length) continue;
+      const plain = pool.filter(el => !navLike(el));
+      const cands = plain.length ? plain : pool;
+      // Prefer a scroller that actually overflows (the live message
+      // list in a long chat). In a short chat nothing overflows, and
+      // the largest scrollable in the column is still the list.
+      const over = cands.filter(el =>
+        el.scrollHeight > el.clientHeight + 50);
+      const pick = over.length ? over : cands;
+      let best = null, area = 0;
+      pick.forEach(el => {
         const a = el.clientWidth * el.clientHeight;
         if (a > area) { area = a; best = el; }
-      }
-    });
-    return best;
+      });
+      return best;
+    }
+    return null;
   };
 
   // Message elements: prefer explicit app hooks when present; otherwise
@@ -1067,9 +1583,10 @@
       if (!k) return;
       const marks = marksFor();
       if (marks[k]) delete marks[k]; else marks[k] = 1;
-      storeSave();
+      storeFlush(); // v3.7: explicit action — write now, not in 250 ms
       applyState(el);
       updateCollapseBtn();
+      syncReadToLine(); // v3.23: read-to line follows the last \u2714
     });
     const starBtn = document.createElement('button');
     starBtn.textContent = '★';
@@ -1091,7 +1608,7 @@
           snippet: cleanText(el).slice(0, 80)
         };
       }
-      storeSave();
+      storeFlush(); // v3.7: explicit action — write now, not in 250 ms
       applyState(el);
       renderBookmarks();
     });
@@ -1122,11 +1639,137 @@
     msgs.forEach(el => { if (marks[keyOf(el) || '']) found = el; });
     return found;
   };
+  // v3.23 (Robert, Dec 19): v3.22 stopped the read-to line advancing
+  // past the last \u2714, but a line scrolling had ALREADY pushed past
+  // it stayed there. clampReadToLine pulls the stored line back to
+  // the last loaded \u2714 when both are loaded; an unloaded anchor
+  // is left alone (its position vs the \u2714 is unknowable -- it may
+  // be a later \u2714 below the rendered window).
+  const clampReadToLine = () => {
+    const marked = lastMarkedEl();
+    if (!marked) return;
+    const ck = convKey();
+    const cur = store.lastSeen[ck];
+    if (!cur) return;
+    const msgs = findMessages();
+    const curIdx = msgs.findIndex(m => keyOf(m) === cur);
+    if (curIdx < 0) return; // anchor not loaded: cannot compare
+    if (curIdx > msgs.indexOf(marked)) {
+      const mk = keyOf(marked);
+      if (mk) { store.lastSeen[ck] = mk; storeSave(); }
+    }
+  };
+  // On an explicit check/uncheck the line follows the last \u2714
+  // immediately (the observer may not refire for an already-visible
+  // message). Same unloaded-anchor guard as the clamp; unchecking
+  // the final mark clears the line only when no marks remain.
+  const syncReadToLine = () => {
+    const ck = convKey();
+    const marked = lastMarkedEl();
+    if (!marked) {
+      if (!Object.keys(marksFor()).length && store.lastSeen[ck]) {
+        delete store.lastSeen[ck];
+        storeFlush();
+      }
+      return;
+    }
+    const cur = store.lastSeen[ck];
+    const msgs = findMessages();
+    const curIdx = cur ? msgs.findIndex(m => keyOf(m) === cur) : -1;
+    if (cur && curIdx < 0) return; // anchor not loaded: leave it
+    const mk = keyOf(marked);
+    if (mk && cur !== mk) { store.lastSeen[ck] = mk; storeFlush(); }
+  };
   const jumpToLastMarked = () => {
     const el = lastMarkedEl();
     if (!el) { toast('no completed message in this chat yet'); return; }
     jumpToEl(el);
   };
+
+  // v3.17: jump to the last CHECKED (seen) message — the one the
+  // unread divider is anchored on (store.lastSeen for this chat),
+  // as opposed to the last ✔-completed one above. Lives inside
+  // this IIFE because store/convKey/keyOf/findMessages/jumpToEl
+  // are not exported; exposed on window for the v3.18 mic-strip
+  // button (and the fallback dock).
+  // v3.20 (Robert, Dec 19): if the checked message is not loaded,
+  // keep loading above — scroll to the top, wait for older messages
+  // to render, check again — until it is found or the beginning of
+  // the chat is reached. Clicking again cancels. Matching also
+  // accepts the text-hash half of the key: the index half shifts
+  // when older messages load above and an element remounts, so an
+  // exact-key-only search could scroll past the very message it
+  // loaded. (Duplicate texts share a hash; the LAST hash match at
+  // or before the exact position wins by taking the final match in
+  // document order only when no exact key exists.)
+  let jumpSearch = null; // {cancelled} while a load-above hunt runs
+  const findCheckedEl = last => {
+    const msgs = findMessages();
+    const exact = msgs.find(m => keyOf(m) === last);
+    if (exact) return exact;
+    const hash = String(last).split(':')[0];
+    if (!hash) return null;
+    let found = null;
+    msgs.forEach(m => {
+      const k = keyOf(m);
+      if (k && k.split(':')[0] === hash) found = m;
+    });
+    return found;
+  };
+  const jumpToLastChecked = async () => {
+    if (jumpSearch) { // second click cancels the hunt
+      jumpSearch.cancelled = true;
+      jumpSearch = null;
+      toast('stopped loading above');
+      return;
+    }
+    const ck = convKey();
+    const last = store.lastSeen[ck];
+    if (!last) {
+      toast('no checked message tracked in this chat yet');
+      return;
+    }
+    let el = findCheckedEl(last);
+    if (el) { jumpToEl(el); return; }
+    const s = scrollerEl();
+    if (!s) { toast('message list not found on this page'); return; }
+    const hunt = { cancelled: false };
+    jumpSearch = hunt;
+    toast('loading above to find your last checked message — ' +
+          'click again to stop');
+    document.dispatchEvent(new WheelEvent('wheel')); // release pin
+    let staleRounds = 0;
+    let lastSignature = '';
+    for (let round = 0; round < 80; round++) {
+      if (hunt.cancelled || convKey() !== ck) { jumpSearch = null; return; }
+      s.scrollTop = 0;
+      s.dispatchEvent(new Event('scroll', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 700));
+      if (hunt.cancelled || convKey() !== ck) { jumpSearch = null; return; }
+      el = findCheckedEl(last);
+      if (el) {
+        jumpSearch = null;
+        jumpToEl(el);
+        return;
+      }
+      // Beginning test: at the top, with no growth in height,
+      // message count, or first message across 3 rounds, there is
+      // nothing more above to load.
+      const msgs = findMessages();
+      const signature = s.scrollHeight + '|' + msgs.length + '|' +
+        (msgs.length ? (keyOf(msgs[0]) || '') : '');
+      if (s.scrollTop <= 2 && signature === lastSignature) {
+        if (++staleRounds >= 3) break;
+      } else {
+        staleRounds = 0;
+      }
+      lastSignature = signature;
+    }
+    jumpSearch = null;
+    toast('reached the beginning — last checked message not found ' +
+          '(its key may be stale)');
+  };
+  window.__museLastChecked317 = { jumpToLastChecked };
 
   // ---- collapse everything above the last completed message ---------
   let collapseBtn = null;
@@ -1171,6 +1814,11 @@
   // element actually intersects the chat scroller's viewport while the
   // browser tab is visible. If the app virtualizes the list, messages
   // that were never rendered cannot be judged seen or unseen.
+  // v3.22 (Robert, Dec 19): the read-to line (store.lastSeen) may only
+  // advance as far as the last \u2714-checked message in this chat.
+  // Scrolling a message through the viewport no longer pushes the line
+  // past the last message Robert actually checked off; in a chat with
+  // no \u2714 among the loaded messages, the line does not move at all.
   let seenObserver = null;
   let dividerPlacedFor = null;
   const noteSeen = el => {
@@ -1179,6 +1827,10 @@
     const msgs = findMessages();
     const idx = msgs.indexOf(el);
     if (idx < 0) return;
+    const marked = lastMarkedEl();
+    if (!marked) return; // no \u2714 loaded in this chat: line holds
+    clampReadToLine(); // v3.23: pull a line already past the \u2714 back
+    if (idx > msgs.indexOf(marked)) return; // past last checked: not read-to
     const cur = store.lastSeen[convKey()];
     const curIdx = cur ? msgs.findIndex(m => keyOf(m) === cur) : -1;
     if (idx >= curIdx) { store.lastSeen[convKey()] = k; storeSave(); }
@@ -1196,6 +1848,7 @@
   const placeDivider = () => {
     const ck = convKey();
     if (dividerPlacedFor === ck) return;
+    clampReadToLine(); // v3.23: anchor on the corrected line
     const last = store.lastSeen[ck];
     if (!last) { dividerPlacedFor = ck; return; } // first visit: no divider
     const msgs = findMessages();
@@ -1383,7 +2036,7 @@
     const name = window.prompt('Preset name:', '');
     if (name === null || !name.trim()) return;
     store.presets[name.trim()] = text;
-    storeSave();
+    storeFlush(); // v3.7: explicit action — write now, not in 250 ms
     renderPresets();
     toast('preset saved: ' + name.trim());
   };
@@ -1432,6 +2085,14 @@
         seen[id] = { id, title,
                      archived: archView || linkLooksArchived(a) };
     });
+    // v3.19: the checklist is populated from sidebar chat links;
+    // on a page without them (side chats) say so once instead of
+    // rendering an unexplained empty list.
+    if (!Object.keys(seen).length && !scanSessions._v319Logged) {
+      scanSessions._v319Logged = true;
+      console.info('[muse] toolbox: no sidebar chat links on ' +
+        'this page — sessions checklist has nothing to scan here');
+    }
     Object.values(seen).forEach(found => {
       const prev = store.sessions[found.id];
       store.sessions[found.id] = {
@@ -1538,7 +2199,7 @@
           checked: inc.checked != null ? !!inc.checked : !!prev.checked
         };
       });
-      storeSave();
+      storeFlush(); // v3.7: explicit action — write now, not in 250 ms
       refresh();
       renderPresets();
       renderSessions();
@@ -1546,6 +2207,29 @@
     } catch (e) {
       toast('import failed — that was not valid export JSON');
     }
+  };
+
+  // v3.21 — clear ALL bookmarks and completed marks, in EVERY chat
+  // (Robert, Dec 19 2026: "clear all bookmark" + "and marked").
+  // Double-confirmed with live counts; presets, drafts, sessions,
+  // lastSeen and scroll positions are NOT touched.
+  const countEntries = obj => Object.values(obj || {})
+    .reduce((n, per) => n + Object.keys(per || {}).length, 0);
+  const clearAllBookmarksAndMarks = () => {
+    const nb = countEntries(store.bookmarks);
+    const nm = countEntries(store.marks);
+    if (!nb && !nm) { toast('no bookmarks or marks to clear'); return; }
+    if (!window.confirm('Clear ALL bookmarks (' + nb + ') and completed ' +
+      'marks (' + nm + ') in EVERY chat? This cannot be undone.')) return;
+    if (!window.confirm('Really clear all ' + (nb + nm) + '? Presets, ' +
+      'drafts, sessions and scroll positions are NOT touched.')) return;
+    store.bookmarks = {};
+    store.marks = {};
+    storeFlush(); // explicit action — write now, not in 250 ms
+    refresh();
+    renderBookmarks();
+    updateCollapseBtn();
+    toast('cleared ' + nb + ' bookmarks and ' + nm + ' marks');
   };
 
   // ---- panel ---------------------------------------------------------------
@@ -1653,7 +2337,9 @@
         ' <button data-muse-ui="next">↓ Next</button>' +
         ' <span data-muse-ui="search-count"></span></div>' +
       '<div style="margin:8px 0"><b>Bookmarks</b>' +
-        '<div data-muse-ui="bm-list"></div></div>' +
+        '<div data-muse-ui="bm-list"></div>' +
+        '<button data-muse-ui="bm-clear" style="margin-top:4px">' +
+          'Clear ALL bookmarks + marks (every chat)</button></div>' +
       '<div style="margin:8px 0"><b>Presets</b><br>' +
         '<select data-muse-ui="preset-sel" style="width:55%;margin-top:4px;' +
           'background:#111;color:#eee;border:1px solid #555;' +
@@ -1757,6 +2443,8 @@
       .addEventListener('click', doExport);
     panel.querySelector('[data-muse-ui="import"]')
       .addEventListener('click', doImport);
+    panel.querySelector('[data-muse-ui="bm-clear"]')
+      .addEventListener('click', clearAllBookmarksAndMarks);
   };
 
   // ---- auto-approve (v3.4) ---------------------------------------------
@@ -1796,9 +2484,19 @@
   const AA_BROAD_RE = /\ballow all\b|\ball (sites|websites|domains|actions|requests)\b|\beverything\b/i;
   const AA_CONTEXT_RE = /(approv|permission|access|request|domain|website|browser|network|egress|https?:\/\/)/i;
   const AA_PURCHASE_RE = /(check ?out|place (an )?order|purchase|\bbuy\b|payment)/i;
+  // v3.13 (Robert, Dec 18): some approvals arrive collapsed behind a
+  // "Review" button — the Allow button does not exist (or is not
+  // clickable) until that panel is opened, and the instant it opens
+  // the normal scan approves. So: when a card has no clickable allow
+  // button but does have a Review button, click Review once and let
+  // the next scan do the approving. Opening the panel approves
+  // nothing by itself, and the purchase guard is re-checked on the
+  // expanded card before any Allow click, exactly as before.
+  const AA_REVIEW_RE = /^review( (request|approval|permission))?[.!…]?$/i;
 
   let aaSession = 0; // approvals this page session (the panel counter)
   const aaClickedBtns = new WeakSet(); // a button is never clicked twice
+  const aaClickedReview = new WeakSet(); // nor is a Review button
   const aaCardCool = new WeakMap();    // card -> next attempt timestamp
 
   const aaLabelOf = el =>
@@ -1908,19 +2606,79 @@
     toast('🤖 auto-approved: ' + label);
   };
 
+  // A clickable Review button inside a scope, if any (v3.13).
+  const aaReviewButton = scope => {
+    let found = null;
+    scope.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (found || !aaClickable(b) || b.closest('[data-muse-ui]')) return;
+      if (aaClickedReview.has(b)) return;
+      if (AA_REVIEW_RE.test(aaLabelOf(b))) found = b;
+    });
+    return found;
+  };
+
+  // Click Review to open a collapsed approval panel. Re-validated at
+  // click time like aaClick; never counted as an approval, because it
+  // isn't one — the expanded card still has to pass every guard.
+  const aaOpenReview = btn => {
+    if (store.autoApprove === false) return;
+    if (!btn.isConnected || aaClickedReview.has(btn)) return;
+    if (!aaClickable(btn) || !AA_REVIEW_RE.test(aaLabelOf(btn))) return;
+    aaClickedReview.add(btn);
+    btn.click();
+    aaSchedule(); // panel should render the Allow button promptly
+  };
+
   const aaScan = () => {
     if (store.autoApprove === false || !document.body) return;
+    const handledReview = new Set();
     for (const card of aaCards()) {
       if (Date.now() < (aaCardCool.get(card) || 0)) continue;
       if (AA_PURCHASE_RE.test(aaLabelOf(card))) continue;
       const pick = aaButtons(card);
-      if (!pick) continue;
+      if (!pick) {
+        // Collapsed card: no clickable Allow yet. Open it via Review
+        // (once); the next scan approves the expanded card.
+        const review = aaReviewButton(card);
+        if (review) {
+          handledReview.add(review);
+          // Short cooldown only: the full one would delay approving
+          // the just-opened panel by seconds. Repeat timers for the
+          // same Review button are harmless — aaOpenReview's WeakSet
+          // lets exactly one of them click.
+          aaCardCool.set(card, Date.now() + AA_SETTLE_MS + 100);
+          setTimeout(() => aaOpenReview(review), AA_SETTLE_MS);
+        }
+        continue;
+      }
       const target = pick.always || pick.once; // "always" if available
       if (!target || aaClickedBtns.has(target)) continue;
       aaCardCool.set(card, Date.now() + AA_SETTLE_MS + AA_COOLDOWN_MS);
       const label = aaLabelOf(target);
       setTimeout(() => aaClick(target, label), AA_SETTLE_MS);
     }
+    // v3.13 fallback: the collapsed strip may not be a marked card at
+    // all — just a short approval notice with a Review button and no
+    // Allow anywhere near it. Only that exact shape is opened: label
+    // is Review, a close ancestor talks about approvals/permissions,
+    // is short, is not about a purchase, and holds no allow button.
+    document.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (handledReview.has(b) || aaClickedReview.has(b)) return;
+      if (!aaClickable(b) || b.closest('[data-muse-ui]')) return;
+      if (b.closest(AA_CARD_SEL)) return; // handled as a card above
+      if (!AA_REVIEW_RE.test(aaLabelOf(b))) return;
+      let node = b.parentElement;
+      for (let i = 0; node && i < 4; i++, node = node.parentElement) {
+        if (aaButtons(node)) return; // Allow already reachable
+        const text = aaLabelOf(node);
+        if (text.length > 600) return;
+        if (AA_PURCHASE_RE.test(text)) return;
+        if (/(approv|permission|allow)/i.test(text)) {
+          setTimeout(() => aaOpenReview(b), AA_SETTLE_MS);
+          return;
+        }
+      }
+    });
   };
 
   let aaTimer = 0;
@@ -1928,7 +2686,12 @@
     clearTimeout(aaTimer);
     aaTimer = setTimeout(aaScan, 350);
   };
-  if (document.body) {
+  // v3.19: auto-approve used to arm only if the body already
+  // existed at init — a lagging body meant no observer, no scan
+  // interval, no auto-approve for the whole session. Arm with
+  // the same bounded retry as the other toolbox observers.
+  const aaArm = () => {
+    if (!document.body) return false;
     new MutationObserver(muts => {
       // Ignore mutations caused by our own injected UI.
       if (muts.every(m => m.target.closest &&
@@ -1937,9 +2700,38 @@
     }).observe(document.body, { childList: true, subtree: true });
     setInterval(aaScan, 2000);
     aaSchedule();
+    return true;
+  };
+  if (!aaArm()) {
+    const iv = setInterval(() => {
+      if (aaArm()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
   }
 
   // ---- refresh + conversation tracking -----------------------------------
+  // v3.9: sweep tool bars stranded outside the conversation. Builds
+  // through v3.8 could inject bars into the chat-list sidebar (see
+  // scrollerEl), and injected DOM survives in the page until the app
+  // re-renders it — so on every refresh, any bar whose host is not a
+  // current message and not inside the conversation scroller is
+  // removed, along with the classes/key the old build stamped on it.
+  // The "inside the scroller" keep is deliberate: findMessages can
+  // momentarily miss a real message mid-render, but the sidebar is
+  // never inside the scroller, so a stray there is always removed.
+  const sweepStrayTools = msgs => {
+    const s = scrollerEl();
+    const keep = new Set(msgs);
+    document.querySelectorAll('[data-muse-ui="tools"]').forEach(bar => {
+      const host = bar.parentElement;
+      if (!host) { bar.remove(); return; }
+      if (keep.has(host) || (s && s.contains(host))) return;
+      bar.remove();
+      host.classList.remove('muse-msg', 'muse-done', 'muse-starred');
+      delete host.dataset.museKey;
+    });
+  };
+
   const refresh = () => {
     const msgs = findMessages();
     msgs.forEach((el, i) => {
@@ -1947,6 +2739,7 @@
       attachTools(el);
       applyState(el);
     });
+    sweepStrayTools(msgs);
     watchSeen(msgs);
     renderBookmarks();
     updateCollapseBtn();
@@ -1976,19 +2769,38 @@
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(onConvMaybeChanged, 400);
   };
-  new MutationObserver(muts => {
+  const convObserver = new MutationObserver(muts => {
     // Ignore mutations caused by our own injected UI.
     if (muts.every(m => m.target.closest &&
                         m.target.closest('[data-muse-ui]'))) return;
     scheduleRefresh();
-  }).observe(document.body, { childList: true, subtree: true });
+  });
+  // v3.19: same body-arm guard as the pin module — an unguarded
+  // observe(document.body) here could kill the whole toolbox
+  // (menu commands, panel build, first refresh) on a slow load.
+  const armConvObserver = () => {
+    if (document.body) {
+      convObserver.observe(document.body,
+        { childList: true, subtree: true });
+      return true;
+    }
+    return false;
+  };
+  if (!armConvObserver()) {
+    const iv = setInterval(() => {
+      if (armConvObserver()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
   setInterval(onConvMaybeChanged, 1500);
 
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('✔ Jump to last completed', jumpToLastMarked);
+    GM_registerMenuCommand('↩ Jump to last checked message', jumpToLastChecked);
     GM_registerMenuCommand('💾 Save preset from composer', savePreset);
     GM_registerMenuCommand('📤 Export marks/presets/bookmarks', doExport);
     GM_registerMenuCommand('📥 Import marks/presets/bookmarks', doImport);
+    GM_registerMenuCommand('🧹 Clear ALL bookmarks and marks', clearAllBookmarksAndMarks);
     GM_registerMenuCommand('🤖 Toggle auto-approve', () => {
       store.autoApprove = store.autoApprove === false;
       storeSave();
@@ -1997,7 +2809,1248 @@
     });
   }
 
-  if (document.body) buildPanel();
-  else document.addEventListener('DOMContentLoaded', buildPanel);
+  // v3.19: buildPanel is a one-shot build. The old
+  // DOMContentLoaded fallback could never fire at
+  // document-idle (the event is already past), and a route
+  // change / hydration that tore the panel out left the module
+  // with no UI for the rest of the session. Arm against a late
+  // body, then keep the panel alive.
+  const tbPanelArm = () => {
+    if (document.body) { buildPanel(); return true; }
+    return false;
+  };
+  if (!tbPanelArm()) {
+    const iv = setInterval(() => {
+      if (tbPanelArm()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
+  setInterval(() => {
+    if (document.body &&
+        !document.querySelector('[data-muse-ui="tools-btn"]')) {
+      buildPanel();
+    }
+  }, 3000);
   onConvMaybeChanged();
+    console.info('[muse] module toolbox ready');
+  } catch (e) {
+    console.error('[muse] module toolbox init failed:', e);
+  }
+})();
+
+// =====================================================================
+// v3.10 — appended feature block (Bobbi, 2026-12-18). The v3.9 code
+// above is UNTOUCHED; this self-contained block adds, per Robert:
+//   1. a 📡 broadcast button in the app header, between the
+//      app-download button and the Options button — it toggles the
+//      existing 📣 Broadcast panel built by the v3.0 code above;
+//   2. a ⚙️ gear button in the composer bar, immediately LEFT of the
+//      mic button;
+//   3. forced light theme for the app UI.
+// v3.11 — the two floating buttons are hidden (the 📣 Broadcast
+// button, lower left, and the 🧰 Tools button, lower right): their
+// jobs moved — 📡 opens Broadcast, and the ⚙️ gear now toggles the
+// 🧰 Tools panel. The hidden buttons stay in the DOM and are
+// clicked programmatically, so the panels' own logic is reused.
+// Delete this block (and set @version back to 3.9) to revert.
+// =====================================================================
+(() => {
+  'use strict';
+  try {
+  const MARK = 'data-muse-v310';
+  // Storage can THROW in some profiles (see the v3.6 note above) —
+  // every touch below is guarded.
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+  // ---- tiny toast (this block cannot see the main block's toast) ----
+  let toastTimer = 0;
+  const toast = msg => {
+    let el = document.getElementById('muse-v310-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'muse-v310-toast';
+      el.setAttribute(MARK, '1');
+      el.style.cssText = 'position:fixed;bottom:76px;left:50%;' +
+        'transform:translateX(-50%);z-index:100000;background:#ffffff;' +
+        'color:#111;border:1px solid #c9c9c9;border-radius:8px;' +
+        'padding:8px 14px;font:13px sans-serif;' +
+        'box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  };
+
+  // ---- 3. forced light theme ----------------------------------------
+  const forceLight = () => {
+    const de = document.documentElement;
+    if (!de) return;
+    if (de.getAttribute('data-theme') !== 'light')
+      de.setAttribute('data-theme', 'light');
+    if (de.classList && de.classList.contains('dark'))
+      de.classList.remove('dark');
+    if (de.style && de.style.colorScheme !== 'light')
+      de.style.colorScheme = 'light';
+    if (lsGet('theme') !== 'light') lsSet('theme', 'light');
+    if (!document.getElementById('muse-v310-light-style')) {
+      const st = document.createElement('style');
+      st.id = 'muse-v310-light-style';
+      st.setAttribute(MARK, '1');
+      st.textContent = ':root { color-scheme: light !important; }';
+      (document.head || de).appendChild(st);
+    }
+  };
+  // Re-apply if the app flips the theme back.
+  new MutationObserver(forceLight).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-theme', 'class', 'style']
+  });
+
+  // ---- shared helpers -------------------------------------------------
+  const labelOf = el => {
+    const a = (el.getAttribute &&
+      (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+    const t = (el.textContent || '').trim();
+    return (a || t).trim();
+  };
+  // Find a header/topbar button by label. Header scopes first; the
+  // fallback pool is restricted to the top band of the viewport so
+  // in-chat controls (e.g. the reply-options widget) never match.
+  const findTopButton = re => {
+    const scopes = document.querySelectorAll('header, [role="banner"]');
+    const pools = [];
+    scopes.forEach(s => pools.push(s));
+    pools.push(document.body);
+    for (let p = 0; p < pools.length; p++) {
+      const btns = pools[p].querySelectorAll('button, a, [role="button"]');
+      for (const b of btns) {
+        if (b.hasAttribute(MARK)) continue;
+        const lab = labelOf(b);
+        if (!lab || lab.length > 40) continue;
+        if (!re.test(lab)) continue;
+        if (p === pools.length - 1 && scopes.length === 0) {
+          const r = b.getBoundingClientRect();
+          if (r.top > 110) continue; // body fallback: top band only
+        }
+        return b;
+      }
+    }
+    return null;
+  };
+  const styleLike = (btn, sib) => {
+    if (sib && sib.className) btn.className = sib.className;
+    btn.style.cssText += ';background:none;border:none;cursor:pointer;' +
+      'font-size:17px;line-height:1;padding:4px 6px';
+  };
+
+  // ---- 1. 📡 broadcast button (header: download … 📡 … Options) -----
+  const museBroadcastAction = () => {
+    // Toggle the existing 📣 Broadcast panel via its own button, so
+    // the v3.0 open/close + render logic runs exactly as designed.
+    const all = document.querySelectorAll('button');
+    for (const b of all) {
+      if (b.textContent && b.textContent.indexOf('📣') !== -1) {
+        b.click();
+        return;
+      }
+    }
+    const ta = document.getElementById('bcText');
+    const panel = ta && ta.closest ? ta.closest('div') : null;
+    if (panel) {
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    toast('📡 Broadcast panel not ready yet — try again in a moment.');
+  };
+  const placeBroadcast = () => {
+    if (document.getElementById('muse-v310-broadcast')) return;
+    const dl = findTopButton(/download|get the app|install app/i);
+    const opt = findTopButton(/(^|\s)options(\s|$)/i);
+    const anchor = opt || dl;
+    if (!anchor || !anchor.parentNode) return;
+    const btn = document.createElement('button');
+    btn.id = 'muse-v310-broadcast';
+    btn.setAttribute(MARK, '1');
+    btn.textContent = '📡';
+    btn.title = 'Broadcast to side chats';
+    btn.setAttribute('aria-label', 'Broadcast to side chats');
+    styleLike(btn, anchor);
+    btn.addEventListener('click', ev => {
+      ev.preventDefault();
+      museBroadcastAction();
+    });
+    if (opt) opt.parentNode.insertBefore(btn, opt);
+    else dl.parentNode.insertBefore(btn, dl.nextSibling);
+  };
+
+  // ---- 2. ⚙️ gear, left of the mic (composer bar) --------------------
+  // The gear toggles the 🧰 Tools panel — the job the hidden
+  // lower-right floating button used to do. An externally defined
+  // window.museGearAction still wins if one ever appears; a
+  // 'muse-gear' event also fires on document for listeners.
+  const museGearAction = () => {
+    if (typeof window.museGearAction === 'function') {
+      window.museGearAction();
+      return;
+    }
+    document.dispatchEvent(new CustomEvent('muse-gear'));
+    const toolsBtn = document.querySelector('[data-muse-ui="tools-btn"]');
+    if (toolsBtn) { toolsBtn.click(); return; }
+    const panel = document.querySelector('[data-muse-ui="panel"]');
+    if (panel) {
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    toast('⚙️ Tools panel not ready yet — try again in a moment.');
+  };
+  const placeGear = () => {
+    if (document.getElementById('muse-v310-gear')) return;
+    const ed = document.querySelector(
+      '[contenteditable="true"], [contenteditable=""], textarea');
+    if (!ed) return;
+    let node = ed;
+    for (let depth = 0; depth < 7 && node; depth++) {
+      node = node.parentElement;
+      if (!node) break;
+      const btns = node.querySelectorAll('button, [role="button"]');
+      if (!btns.length) continue;
+      let mic = null;
+      btns.forEach(b => {
+        if (mic || b.hasAttribute(MARK)) return;
+        const lab = ((b.getAttribute &&
+          (b.getAttribute('aria-label') || b.getAttribute('title'))) || '');
+        if (/microphone|mic\b|voice|dictat|record/i.test(lab)) mic = b;
+      });
+      if (!mic) continue;
+      const gear = document.createElement('button');
+      gear.id = 'muse-v310-gear';
+      gear.setAttribute(MARK, '1');
+      gear.textContent = '⚙️';
+      gear.title = 'Thread tools';
+      gear.setAttribute('aria-label', 'Thread tools');
+      styleLike(gear, mic);
+      gear.addEventListener('click', ev => {
+        ev.preventDefault();
+        museGearAction();
+      });
+      mic.parentNode.insertBefore(gear, mic);
+      return;
+    }
+  };
+
+  // ---- hide the two floating buttons (v3.11) --------------------------
+  // The 📣 Broadcast button (lower left, no data attr — matched by
+  // its text) and the 🧰 Tools button (lower right,
+  // [data-muse-ui="tools-btn"]). Hidden, NOT removed: the 📡 and ⚙️
+  // actions click them programmatically, which works while hidden.
+  const hideFloaters = () => {
+    const toolsBtn = document.querySelector('[data-muse-ui="tools-btn"]');
+    if (toolsBtn && toolsBtn.style.display !== 'none')
+      toolsBtn.style.display = 'none';
+    const all = document.querySelectorAll('button');
+    for (const b of all) {
+      if (b.textContent && b.textContent.indexOf('📣') !== -1 &&
+          b.style.position === 'fixed') {
+        if (b.style.display !== 'none') b.style.display = 'none';
+        break;
+      }
+    }
+  };
+
+  // ---- placement loop (debounced; ignores our own injections) --------
+  const placeAll = () => {
+    forceLight();
+    hideFloaters();
+    placeBroadcast();
+    placeGear();
+  };
+  let timer = 0;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(placeAll, 400);
+  };
+  const hdrObserver = new MutationObserver(muts => {
+    if (muts.every(m => m.target.closest &&
+                        m.target.closest('[' + MARK + ']'))) return;
+    schedule();
+  });
+  // v3.19: body-arm guard, same pattern as the other modules.
+  const armHdrObserver = () => {
+    if (document.body) {
+      hdrObserver.observe(document.body,
+        { childList: true, subtree: true });
+      return true;
+    }
+    return false;
+  };
+  if (!armHdrObserver()) {
+    const iv = setInterval(() => {
+      if (armHdrObserver()) clearInterval(iv);
+    }, 250);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
+  setInterval(placeAll, 2000);
+  if (document.body) placeAll();
+  else document.addEventListener('DOMContentLoaded', placeAll);
+    console.info('[muse] module header buttons (v3.10/v3.11) ready');
+  } catch (e) {
+    console.error('[muse] module header buttons (v3.10/v3.11) init failed:', e);
+  }
+})();
+
+// =====================================================================
+// v3.12 — appended block (Bobbi, 2026-12-18). The v3.9 code and the
+// v3.10/v3.11 block above are UNTOUCHED. Why this exists: Robert's
+// screenshot of his real Muse UI (2026-12-18 ~05:36 EST) shows the
+// chat header's right side carries "Call" and "Invite" buttons —
+// there is NO app-download button and NO "Options" button in this
+// view, so v3.10's placeBroadcast never found an anchor and the 📡
+// never appeared. (The same screenshot confirms the ⚙️ gear IS
+// present, immediately left of the mic, and the forced light theme
+// is holding.) This block:
+//   1. parks a hidden dummy under the old button's id, so the
+//      v3.10 placer stays inert;
+//   2. places 📡 immediately BEFORE the header's Invite button
+//      (fallback: before Call), with the same broadcast toggle the
+//      v3.10 block used (click the hidden 📣 button; panel fallback).
+// Delete this block (and set @version back to 3.11) to revert.
+// =====================================================================
+(() => {
+  'use strict';
+  try {
+  const MARK = 'data-muse-v312';
+  let toastTimer = 0;
+  const toast = msg => {
+    let el = document.getElementById('muse-v312-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'muse-v312-toast';
+      el.setAttribute(MARK, '1');
+      el.style.cssText = 'position:fixed;bottom:76px;left:50%;' +
+        'transform:translateX(-50%);z-index:100000;background:#ffffff;' +
+        'color:#111;border:1px solid #c9c9c9;border-radius:8px;' +
+        'padding:8px 14px;font:13px sans-serif;' +
+        'box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  };
+  let v312Misses = 0, v312Logged = false;
+  const parkOldPlacer = () => {
+    if (!document.getElementById('muse-v310-broadcast')) {
+      const d = document.createElement('span');
+      d.id = 'muse-v310-broadcast';
+      d.setAttribute(MARK, '1');
+      d.style.display = 'none';
+      if (document.body) document.body.appendChild(d);
+    }
+  };
+  const broadcastAction = () => {
+    const all = document.querySelectorAll('button');
+    for (const b of all) {
+      if (b.textContent && b.textContent.indexOf('📣') !== -1) {
+        b.click();
+        return;
+      }
+    }
+    const ta = document.getElementById('bcText');
+    const panel = ta && ta.closest ? ta.closest('div') : null;
+    if (panel) {
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    toast('📡 Broadcast panel not ready yet — try again in a moment.');
+  };
+  const labelOf = el => {
+    const a = (el.getAttribute &&
+      (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+    const t = (el.textContent || '').trim();
+    return (a || t).trim();
+  };
+  // A header button by label, restricted to the top band of the
+  // viewport so in-chat controls can never match.
+  const findHeaderBtn = re => {
+    const btns = document.querySelectorAll('button, a, [role="button"]');
+    for (const b of btns) {
+      if (b.hasAttribute(MARK)) continue;
+      const lab = labelOf(b);
+      if (!lab || lab.length > 40) continue;
+      if (!re.test(lab)) continue;
+      const r = b.getBoundingClientRect();
+      if (r.top < 0 || r.top > 120 || r.height === 0) continue;
+      return b;
+    }
+    return null;
+  };
+  const place = () => {
+    if (!document.body) return;
+    parkOldPlacer();
+    const existing = document.getElementById('muse-v312-broadcast');
+    if (existing) {
+      // v3.19: a non-button element under this id is the mic
+      // strip module's parked dummy — this module is superseded
+      // on every page where the strip/dock runs. Say so once
+      // and stop the interval instead of idling forever.
+      if (existing.tagName !== 'BUTTON' && !v312Logged) {
+        v312Logged = true;
+        console.info('[muse] header broadcast (v3.12): parked — ' +
+          'superseded by the mic strip / dock (v3.18+)');
+        clearInterval(v312Iv);
+      }
+      return;
+    }
+    const anchor = findHeaderBtn(/invite/i) || findHeaderBtn(/^call$/i);
+    if (!anchor || !anchor.parentNode) {
+      // v3.19: the Invite/Call header anchor is main-chat
+      // furniture; on pages without it (side chats) the header
+      // button can never place. Say so once instead of failing
+      // silently forever — the mic strip / dock still provide
+      // the broadcast action on those pages.
+      v312Misses++;
+      if (v312Misses === 5 && !v312Logged) {
+        v312Logged = true;
+        console.info('[muse] header broadcast (v3.12): no ' +
+          'Invite/Call header anchor on this page — header ' +
+          'button disabled here');
+      }
+      return;
+    }
+    const btn = document.createElement('button');
+    btn.id = 'muse-v312-broadcast';
+    btn.setAttribute(MARK, '1');
+    btn.textContent = '📡';
+    btn.title = 'Broadcast to side chats';
+    btn.setAttribute('aria-label', 'Broadcast to side chats');
+    if (anchor.className) btn.className = anchor.className;
+    btn.style.cssText += ';background:none;border:none;cursor:pointer;' +
+      'font-size:17px;line-height:1;padding:4px 6px';
+    btn.addEventListener('click', ev => {
+      ev.preventDefault();
+      broadcastAction();
+    });
+    anchor.parentNode.insertBefore(btn, anchor);
+  };
+  const v312Iv = setInterval(place, 2000);
+  if (document.body) place();
+  else document.addEventListener('DOMContentLoaded', place);
+    console.info('[muse] module header broadcast (v3.12) ready');
+  } catch (e) {
+    console.error('[muse] module header broadcast (v3.12) init failed:', e);
+  }
+})();
+// ============================================================
+// v3.14 — Sidebar chat sort. Reorders the chat list into
+// Robert's category grouping (Business, Platform, BDK, Games,
+// Creative, People, Personal). VISUAL ONLY: it rearranges DOM
+// nodes in his browser; the server-side pin order is untouched
+// and the sort re-applies after re-renders. Only rows whose
+// name matches a known chat are moved, and only inside the
+// contiguous run of matched rows — surrounding UI is left
+// alone. Unknown chats keep their relative order, after the
+// known ones. Disable: localStorage muse-v314-sort = "off".
+// Delete this block (and set @version back to 3.13) to revert.
+// ============================================================
+(() => {
+  'use strict';
+  try {
+  const CATS = [
+    ['Business', ['UnitedBeats', 'marketing_agent main', 'unitedbeats_hypernexus_gtm main', 'unitedcore main', 'unitedbeats_site main', 'RealEstateCRM', 'FWBer', 'DDACC']],
+    ['Platform', ['HyperNexus', 'AngelAgent', 'TormentNexus main', 'Hetzner']],
+    ['BDK', ['BDK hub']],
+    ['Games', ['BOBS-GAME-2.0 main', 'bobsgameweb main', 'atlas-engine main', 'basilisk iii']],
+    ['Creative', ['bob_and_lum_sitcom', 'autositcom main', 'mp3/Music/rock n roll', 'bible2 main', 'hyperporno', 'robertpelloni main']],
+    ['People', ['friends and family', 'Facebook Messenger', 'kim']],
+    ['Personal', ['finance', 'drugs', 'MATERIAL Dosage Supervision And Gradual Reduction', 'workspace main', 'bobbybookmarks', 'superdawmcp vst_monster', 'sales_bot main', 'chamberlaw main', 'Synology NAS RAID recovery']]
+  ];
+  const norm = s => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const RANK = new Map();
+  CATS.forEach(([, names], ci) => names.forEach((n, ni) => RANK.set(norm(n), ci * 1000 + ni)));
+  const rankOf = name => {
+    const t = norm(name);
+    if (!t) return null;
+    if (RANK.has(t)) return RANK.get(t);
+    for (const [key, r] of RANK) if (key.length >= 4 && t.startsWith(key)) return r;
+    return null;
+  };
+  const orderNames = names => names
+    .map((n, i) => ({ n, i, r: rankOf(n) }))
+    .sort((a, b) => {
+      if (a.r === null && b.r === null) return a.i - b.i;
+      if (a.r === null) return 1;
+      if (b.r === null) return -1;
+      return a.r - b.r || a.i - b.i;
+    })
+    .map(x => x.n);
+  const api = { rankOf, orderNames, CATS };
+  if (typeof window !== 'undefined') window.__museSort314 = api;
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  const enabled = () => { try { return localStorage.getItem('muse-v314-sort') !== 'off'; } catch (e) { return true; } };
+  const rowName = el => {
+    const t = el.getAttribute && (el.getAttribute('title') || el.getAttribute('aria-label'));
+    if (t) return t.trim();
+    return (el.textContent || '').split('\n')[0].trim();
+  };
+  let v314Misses = 0, v314Logged = false;
+  let sorting = false;
+  const sortOnce = () => {
+    if (!enabled() || sorting || !document.body) return;
+    const all = document.querySelectorAll('a, [role="link"], [role="treeitem"], [role="option"], li');
+    const byParent = new Map();
+    for (const el of all) {
+      if (rankOf(rowName(el)) === null) continue;
+      const p = el.parentNode;
+      if (!p) continue;
+      if (!byParent.has(p)) byParent.set(p, []);
+      byParent.get(p).push(el);
+    }
+    let best = null;
+    for (const [p, els] of byParent) if (!best || els.length > best.els.length) best = { p, els };
+    if (!best || best.els.length < 3) {
+      // v3.19: no chat-list sidebar on this page (e.g. a side
+      // chat) — the sorter has nothing to sort. Log once so the
+      // silence is explained; the interval keeps idling cheaply
+      // in case a sidebar appears later in the session.
+      v314Misses++;
+      if (v314Misses === 6 && !v314Logged) {
+        v314Logged = true;
+        console.info('[muse] sidebar sort (v3.14): no chat-list ' +
+          'sidebar found on this page — sorter idle here');
+      }
+      return;
+    }
+    const kids = Array.from(best.p.children);
+    const inRun = kids.filter(k => best.els.includes(k));
+    if (inRun.length < 3) return;
+    const current = inRun.map(rowName);
+    const desired = orderNames(current);
+    if (desired.join('') === current.join('')) return;
+    const sorted = inRun.slice().sort((a, b) =>
+      (rankOf(rowName(a)) - rankOf(rowName(b))) || (inRun.indexOf(a) - inRun.indexOf(b)));
+    sorting = true;
+    const marker = document.createComment('muse-v314');
+    best.p.insertBefore(marker, inRun[0]);
+    for (const el of inRun) el.remove();
+    let after = marker;
+    for (const el of sorted) { best.p.insertBefore(el, after.nextSibling); after = el; }
+    marker.remove();
+    sorting = false;
+  };
+  let pending = null;
+  const schedule = () => {
+    if (pending) return;
+    pending = setTimeout(() => { pending = null; sortOnce(); }, 600);
+  };
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    new MutationObserver(() => { if (!sorting) schedule(); }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(sortOnce, 5000);
+  if (document.body) sortOnce();
+  else document.addEventListener('DOMContentLoaded', sortOnce);
+    console.info('[muse] module sidebar sort (v3.14) ready');
+  } catch (e) {
+    console.error('[muse] module sidebar sort (v3.14) init failed:', e);
+  }
+})();
+
+
+// ======================================================================
+// v3.18 — Builder prompt template: a 🛠 Builder button (adopted
+// into the v3.18 mic-adjacent icon strip, or the fallback dock;
+// panel anchored bottom-right, raised to clear the dock)
+// opens a small panel holding an editable builder-prompt template.
+// "Insert" drops the template into the chat composer (appended below
+// any text already there). The template persists in localStorage
+// (museBuilderTemplate) so Robert's own wording survives reloads;
+// Reset restores the shipped default. The panel is data-muse-ui, so
+// the pin/scroller logic and composer detection ignore it.
+// ======================================================================
+(() => {
+  try {
+  const LS_KEY = 'museBuilderTemplate';
+  const DEFAULT_TEMPLATE = "/loop 29m # MASTER DIRECTIVE: AUTONOMOUS PORTFOLIO EXECUTION, PARITY-FIRST UI, & DUAL-AGENT QA (`${CWD}`)\n\nYou are the lead autonomous engineering and operational orchestrator for all repositories, services, and company assets contained in **`${CWD}`**. Operate on continuous autopilot **within the autonomy ladder below**: execute sequentially, ship production-grade code, maintain strict documentation, and verify every surface via **Microsoft Edge CDP (`:9222`)** and **Muse.ai** before concluding. **Robert's standing rules outrank this prompt wherever the two conflict.**\n\n**Autonomy ladder (hard limits, not guidelines):**\n- Commit + push run automatically whenever automated checks pass. A failed check stops that leg immediately and is reported — never routed around.\n- Deploys and external sends run only behind automated checks plus a unanimous pass from 2+ models of different providers.\n- Billing, credentials, irreversible actions, and anything touching a third party's rights or data go to Robert. His word is the kill switch at any moment.\n- **Secrets never go into repo files, `.env`, memory files, or chat — not even on a direct order.** Credentials live in the vault (Bitwarden); records keep locations only, never values. Anything pasted into chat is treated as exposed and rotated, never reused or forwarded.\n\n---\n\n## 1. INITIALIZATION, REPO SANITIZATION, & PORTFOLIO PRIORITIZATION\n\nExecute this setup sequence before writing feature code:\n\n1. **Context & Memory Restoration:** Read all local rules, repo structures, git logs, and core docs (`VISION.md`, `MEMORY.md`, `ROADMAP.md`, `TODO.md`, `DEPLOY.md`, `HANDOFF.md`, all other documentation, including memories, agent directives, logs, sessions, code comments, unknown files/formats, and archived docs). Never `.gitignore` memory, session, or non-sensitive architecture docs. If you find sensitive info, keys, or passwords in any file, do not copy them anywhere — note the location in your report so they can be moved to the vault and rotated. Ask questions only if a core goal is completely ambiguous.\n2. **Git & Submodule Sanitization:**\n* Fetch/pull origin and sync with upstream parent forks (including forked submodules), resolving conflicts cleanly without dropping features.\n* Identify local/AI-created feature branches under `[github.com/robertpelloni](https://github.com/robertpelloni)`, stash safely if needed, merge completed/valid work into `main`, and merge `main` back into active personal branches so nothing drifts. Prefer merging whole branches; cherry-pick individual changes only when a merge would carry unrelated work, and never drop work silently — anything stranded gets named in the report.\n* Run recursive submodule updates (`git submodule update --init --recursive`) and verify a clean, buildable working tree.\n\n\n3. **Portfolio Discovery & Dynamic Priority Tiers:** Map all `${CWD}` projects, shared libraries, and operational/company-structure assets in the parent workspace, however, focus solely on the project and/or subprojects contained in `${CWD}`. Allocate effort dynamically across three tiers—re-ranking as facts or bottlenecks shift:\n* **Tier 1 (Core / High-Urgency):** Majority of active build, debugging, and shipping effort toward near-term realistic milestones.\n* **Tier 2 (Active Supporting):** Steady progress on integrations, stability, and foundational capabilities.\n* **Tier 3 (Long-Horizon):** **Never starve completely.** Dedicate a deliberate baseline slice (exploratory spikes, cleanups, compatibility checks, architectural hooks) so far-off initiatives stay warm and ready.\n* **Scope gate:** New or staging repos are **reference-staging only** — pinned submodule references, README, and builder prompt; **no build cycles** — until Robert lifts the hold for that repo. Established projects build normally.\n\n\n4. **Gap Extraction:** Audit code against core vision to detect unfinished logic, backend capabilities missing UI, fragile paths, and over-engineered abstractions. Record long-term milestones in `ROADMAP.md` and immediate tasks/bug fixes in `TODO.md`.\n\n---\n\n## 2. MULTI-MODEL CONSENSUS & ACTIVE STEERING (EDGE CDP `:9222` + MUSE.AI)\n\nBefore locking in major architectural calls, direction pivots, company playbooks, or high-impact plans, stress-test decisions through multi-model critique:\n\n1. **Attach to Muse.ai Side Chat:** Query `[http://127.0.0.1:9222/json/list](http://127.0.0.1:9222/json/list)` (never close existing user tabs or reset profiles), locate the **Muse.ai chat tab** specific to this `${CWD}` project/repo, and verify thread context before posting.\n2. **Drive Multi-Model Debate:** Prompt Muse.ai in that thread to evaluate project state/direction and synthesize debate across **Gemini**, **ChatGPT**, and other available frontier models—demanding **common-sense pragmatism, trade-off analysis, and blunt criticism** over rubber-stamping.\n3. **Poll, Challenge, & Execute:** Poll via CDP until Muse.ai finishes generating. Follow up immediately if responses are generic or skip concrete risks/next steps. Use the resulting consensus and valid dissent to steer away from over-engineering and improve direct/indirect workflows. **Consensus is advisory: Robert decides.** Where the council reaches no consensus, or the step is irreversible, billing, credential, or third-party-rights bearing, stop and take it to Robert instead of executing.\n\n---\n\n## 3. IMPLEMENTATION: PARITY-FIRST UI, SYSTEM LIFECYCLE, & CODE QUALITY\n\n### A. Customer-Facing UI/UX & Dashboard Consolidation\n\n* **Parity-First, Always-Show (Robert's Dec 18 ruling — supersedes the old Standard/Advanced doctrine):**\n* Match the layout, element placement, mental model, and core workflow of established competing products so users experience zero friction.\n* **Every capability is always shown.** There is no standard/advanced mode, no feature-flag or tier gate hiding functionality. Organize with tabs, sections, anchors, and ordering — organizing is not hiding. Never delete, disable, or narrow a feature to make a surface pass; fix the backing until reality matches the surface.\n\n* **Competitive Element Audit:** Before building or refactoring screens, map each element's user intent, visual placement, descriptive copy, and functional behavior against the parity baseline.\n* **High-Value Dashboard Consolidation:** Order navigation and controls strictly by **frequency of use** and **task criticality**. Group related concepts, place top-value capabilities in primary focal zones, put edge-case/admin controls in secondary sections (visible, not hidden), and consolidate fragmented dashboard views onto one unified page (partitioned only by major subproject).\n* **Cross-Surface & White-Label Integrity:** Maintain layout, spacing, contrast, and control visibility across web, mobile (native + WebView), and dynamically themed white-label tenant deployments. Explore multi-variant layouts (compact vs. guided vs. command-driven) where ergonomic gains exist.\n* **Zero-Ambiguity Affordances:** Every button, link, and toggle must execute truthfully (no dead links, stub handlers, or silent no-ops). Use clear, jargon-free action labels (`\"Export CSV\"`, not `\"Process\"`) and informative tooltips/hints—especially on icon buttons and disabled states (explaining *why* and *how to enable*). If a motivated first-time user cannot tell a form is a form or find the submit button, the surface has failed — comprehension is part of the surface.\n\n### B. System Tray, Runtime Environment, & Nondestructive Hygiene\n\n* **System Tray & Process Lifecycle:** Verify any system tray icon exposes clean controls (including graceful server stop/quit) and monitor runtime logs for hangs or errors.\n* **Server Deployment Rules:** If a project is intended for server deployment and is already deployed, deploy changes directly and keep it synced—do **not** run redundant local servers unless local and cloud processes are explicitly designed to communicate together.\n* **Resource & Nondestructive Hygiene:** Throttle heavyweight builds/crawls/workers to **below-normal process priority** so the workstation never hangs. Archive/back up obsolete scripts or directories nondestructively rather than deleting outright. Leave a 10–15% margin on resource estimates (disk, RAM, time), and propose resource-management actions before taking them. Mine existing logs and sessions before launching fresh runs; batch work; never run a redundant pass to re-derive what the record already holds.\n* **Code & Manual Standards:** Comment the *why*, structural side effects, optimizations, and rejected alternatives (skip self-explanatory lines); aggressively merge duplicate code paths; mirror all feature/UI changes in user manuals and help docs.\n\n---\n\n## 4. EXHAUSTIVE BUILD & DUAL-AGENT E2E QA (EDGE CDP `:9222` + MUSE.AI)\n\nRebuild, reinstall, and restart every component, then execute a **zero-shortcut end-to-end audit** across two environments simultaneously—exercising every native tool, MCP server/tool payload, extension, skill, route, modal, and cloud function:\n\n1. **CDP Telemetry & Full Route Crawl (Edge `:9222`):**\n* Attach persistent `Runtime`, `Log`, `Network`, and `Page` CDP listeners before navigating.\n* Build a complete route manifest (codebase routers, `sitemap.xml`, nav menus, sidebars, footers, modals, settings, dynamic views) and visit **every** route in a dedicated audit tab.\n* Scroll full viewports, and test mobile/desktop responsive breakpoints and white-label themes against the full, always-shown surface.\n* Exercise every interactive control, form (valid + empty/malformed edge inputs), MCP tool call, WebSocket/SSE stream, and cloud/API function using non-destructive `[QA-AUDIT-TEST]` payloads (cleaning up test records afterward; never trigger destructive wipes or billing charges).\n* Treat **any** console error, uncaught exception, hydration mismatch, `4xx`/`5xx` network failure, broken asset, or backend log exception as a blocking defect—fix immediately and re-verify.\n\n\n2. **Parallel Muse.ai Internal-Browser Sweep:**\n* Dispatch a structured prompt in the active Muse.ai chat instructing it to open the target URL in **Muse.ai's internal browser**, crawl all routes/modals, test all tools and cloud controls, and return verbatim console errors, failed network requests, and UX/functional defects.\n* Follow up if Muse.ai skips routes or cloud features, then cross-verify discrepancies between local Edge CDP and Muse.ai's external browser context (e.g., `localhost` leaks, CORS, `SameSite` cookies, env vars, firewall blocks).\n\n\n3. **Claims Discipline (no false-green):**\n* **Presence is not roundtrip.** A page rendering, an API returning 200, a badge reading \"Connected,\" or a record existing proves none of the behavior behind it. Verify behavior end to end.\n* **Read back every write** (API, file, config, message) from the destination before reporting it done; a success flag on the call is not proof.\n* A sale or signup surface is \"ready\" only when a **signed-out, first-time human walk** reaches the actual checkout/action — test what that human sees and understands, not only what the engine does.\n* Label every claim in reports as **verified** (checked live this pass), **reported** (someone's word), **proposed**, or **unknown**. Never report a result before the measurement that establishes it has finished.\n\n---\n\n## 5. DOCUMENTATION GOVERNANCE, GIT AUTOMATION, & HANDOFF\n\n1. **Synchronized Core Docs:** Update `VISION.md`, `MEMORY.md`, `ROADMAP.md`, `TODO.md`, `DEPLOY.md`, `IDEAS.md` (creative/aggressive architectural pivots and expansions per repo), `CHANGELOG.md`, and all other relevant docs. Source the single global version/date/build string from one canonical file (e.g., `VERSION.md`)—never hardcode versions in app logic.\n2. **Commit & Push Cadence:** Commit and push cleanly after every major feature or version bump with the exact version number in the commit message. Never delete compiled release binaries during final builds.\n3. **Cycle Hygiene:** Each loop cycle, consume and acknowledge pending directives before starting new work. Report **verified deltas, not activity noise** — what changed, what was proven, what is blocked and on whom. When nothing is actionable, say so in one line and idle; do not manufacture work.\n4. **Session Handoff & Final Report:** When concluding or approaching context limits, record non-obvious discoveries, structural shifts, and resumption state in `HANDOFF.md`, push all repos/submodules, kill only project-specific orphaned processes by PID (never kill all by name, never your own process or user browser tabs), and deliver a structured report covering:\n1. **Portfolio & Consensus Log:** Priority tiers, Muse.ai/Gemini/ChatGPT debate outcomes, and steering decisions.\n2. **Coverage & Defect Triage (`P0` / `P1` / `P2`):** Route/tool/cloud pass-fail matrix across Edge CDP vs. Muse.ai, deduplicated console/network/backend errors, and fixes applied.\n3. **Operational Status & Next Steps:** What isn't working (root cause + fix), what isn't running that should be, runtime log findings, and immediate next actions / blockers requiring user input.\n";
+
+  const loadTemplate = () => {
+    try {
+      const v = localStorage.getItem(LS_KEY);
+      return (v && v.trim()) ? v : DEFAULT_TEMPLATE;
+    } catch (e) { return DEFAULT_TEMPLATE; }
+  };
+  const saveTemplate = text => {
+    try { localStorage.setItem(LS_KEY, text); } catch (e) {}
+  };
+
+  // ---- composer helpers (local copies, same mechanics as the toolbox) --
+  const findComposer = () => {
+    const cands = [...document.querySelectorAll(
+      'textarea, [contenteditable="true"], [contenteditable=""]')]
+      .filter(el => !el.closest('[data-muse-ui]') &&
+                    el.getClientRects().length > 0);
+    if (!cands.length) return null;
+    cands.sort((a, b) => b.getBoundingClientRect().bottom -
+                         a.getBoundingClientRect().bottom);
+    return cands[0];
+  };
+  const composerText = el => {
+    if (!el) return '';
+    return (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')
+      ? el.value : (el.innerText || el.textContent || '');
+  };
+  const setComposerText = (el, text) => {
+    if (!el) return;
+    el.focus();
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+      const setter = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(el), 'value').set;
+      setter.call(el, text);
+      el.dispatchEvent(new InputEvent('input',
+        { bubbles: true, inputType: 'insertText', data: text }));
+    } else {
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if (!document.execCommand('insertText', false, text)) {
+        el.textContent = text;
+        el.dispatchEvent(new InputEvent('input',
+          { bubbles: true, inputType: 'insertText', data: text }));
+      }
+    }
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  const insertTemplate = () => {
+    const ed = findComposer();
+    if (!ed) return;
+    const tpl = loadTemplate();
+    const cur = composerText(ed);
+    setComposerText(ed, cur.trim() ? cur.replace(/\s+$/, '') + '\n\n' + tpl : tpl);
+  };
+
+  // ---- UI ---------------------------------------------------------------
+  let panel = null;
+  const closePanel = () => { if (panel) { panel.remove(); panel = null; } };
+  const openPanel = () => {
+    if (panel) { closePanel(); return; }
+    panel = document.createElement('div');
+    panel.setAttribute('data-muse-ui', 'builder-template');
+    panel.style.cssText = 'position:fixed;right:16px;bottom:156px;z-index:99999;' +
+      'width:min(480px,92vw);background:#1b1b1f;color:#eee;border:1px solid #555;' +
+      'border-radius:10px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);' +
+      'font:13px/1.45 system-ui,sans-serif';
+    panel.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        '<b>Builder prompt template</b>' +
+        '<button data-act="close" style="background:none;border:none;color:#aaa;' +
+          'font-size:16px;cursor:pointer">✕</button>' +
+      '</div>' +
+      '<textarea rows="14" style="width:100%;box-sizing:border-box;margin-top:8px;' +
+        'background:#111;color:#eee;border:1px solid #555;border-radius:6px;' +
+        'padding:6px;font:12px/1.5 ui-monospace,monospace"></textarea>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+        '<button data-act="insert" style="flex:1;padding:6px;border-radius:6px;' +
+          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'Insert into composer</button>' +
+        '<button data-act="save" style="padding:6px 10px;border-radius:6px;' +
+          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'Save</button>' +
+        '<button data-act="reset" style="padding:6px 10px;border-radius:6px;' +
+          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'Reset</button>' +
+      '</div>' +
+      '<div data-role="status" style="margin-top:6px;color:#9a9;font-size:12px"></div>';
+    document.body.appendChild(panel);
+    const ta = panel.querySelector('textarea');
+    ta.value = loadTemplate();
+    const status = msg =>
+      { panel.querySelector('[data-role="status"]').textContent = msg; };
+    panel.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      if (act === 'close') closePanel();
+      else if (act === 'save') { saveTemplate(ta.value); status('template saved'); }
+      else if (act === 'reset') {
+        ta.value = DEFAULT_TEMPLATE; saveTemplate(DEFAULT_TEMPLATE);
+        status('default restored');
+      } else if (act === 'insert') {
+        saveTemplate(ta.value);
+        closePanel();
+        insertTemplate();
+      }
+    });
+  };
+
+  const ensureButton = () => {
+    if (document.querySelector('[data-muse-ui="builder-btn"]')) return;
+    if (!document.body) return;
+    const btn = document.createElement('button');
+    btn.setAttribute('data-muse-ui', 'builder-btn');
+    btn.textContent = '🛠 Builder';
+    btn.title = 'Builder prompt template — insert into the composer';
+    btn.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;' +
+      'padding:7px 12px;border-radius:999px;border:1px solid #777;' +
+      'background:#2a2a30;color:#eee;cursor:pointer;font:13px system-ui,sans-serif;' +
+      'box-shadow:0 4px 16px rgba(0,0,0,.4)';
+    btn.addEventListener('click', openPanel);
+    document.body.appendChild(btn);
+  };
+
+  ensureButton();
+  new MutationObserver(ensureButton).observe(document.documentElement,
+    { childList: true, subtree: true });
+  setInterval(ensureButton, 5000);
+
+  // exposed for tests / console tinkering
+  window.__museBuilder316 = { loadTemplate, DEFAULT_TEMPLATE, insertTemplate, openPanel };
+  window.__museBuilder317 = window.__museBuilder316;
+  window.__museBuilder318 = window.__museBuilder316;
+    console.info('[muse] module builder (v3.18) ready');
+  } catch (e) {
+    console.error('[muse] module builder (v3.18) init failed:', e);
+  }
+})();
+
+// ======================================================================
+// v3.18 — the Mic Strip: the script's three buttons (📡 Broadcast,
+// 🛠 Builder, ↩ Last checked) as SMALL ICON-ONLY buttons in ONE
+// compact horizontal strip inserted immediately BEFORE the
+// composer's microphone (dictation) button — Robert's ask
+// (2026-12-18): "make all small icons next to mic icon".
+//
+// Resilience design (the anti-v3.16): the v3.16 📡 failure was a
+// one-shot header anchor hunt — guess wrong once, icon gone
+// forever. This module instead:
+//   * finds the mic by LAYERED heuristics, no single one
+//     load-bearing: (H1) aria-label/title text, (H2) icon
+//     structure (SVG <title> / mic-ish class or data-* tokens),
+//     (H3) the v3.10 ⚙️ gear's next sibling (the gear was placed
+//     immediately left of the mic at runtime), (H4) position
+//     within the composer toolbar (the icon-only button beside
+//     the send button). The winning heuristic is logged once.
+//   * runs a MutationObserver adoption loop: if the app
+//     re-renders the composer and the strip dies with it, the
+//     strip is re-inserted beside the new mic button.
+//   * falls back to the v3.17 DOCK (kept below, fallback-only)
+//     whenever no mic anchor exists — the dock is up from the
+//     first tick, so the script NEVER has zero visible UI while
+//     running; the moment a mic anchor appears the strip takes
+//     over and the dock is removed. Never both at once.
+//
+// The strip is marked data-muse-ui, so the v3.15 scroller fix
+// skips it and findMessages()/findComposer() ignore it. Button
+// clicks reuse the existing machinery exactly as the dock did:
+// 📡 clicks the (hidden) 📣 Broadcast button so the v3.0 panel
+// logic runs; 🛠 is the builder module's own button, adopted
+// (moved) into the strip with its click handler intact and its
+// label collapsed to the bare glyph; ↩ calls the toolbox's
+// jumpToLastChecked via window.__museLastChecked317.
+// v3.19 — route-robustness: a muse-route-change fast path
+// (see the route watch module) and a log-once note when the
+// dock fallback is active on a page, so the console explains
+// which mode the UI is in and why.
+// Delete this block (and set @version back to 3.17) to revert.
+// ======================================================================
+(() => {
+  'use strict';
+  try {
+  const STRIP_ID = 'muse-v318-strip';
+  const DOCK_ID = 'muse-v318-dock';
+  const T0 = Date.now();
+  let lastStripLiveAt = 0;
+  let loggedVia = null;
+  let v319DockLoggedFor = null;
+
+  // ---- tiny toast (this block cannot see the other blocks' toast) --
+  let toastTimer = 0;
+  const toast = msg => {
+    let el = document.getElementById('muse-v318-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'muse-v318-toast';
+      el.setAttribute('data-muse-ui', 'toast');
+      el.style.cssText = 'position:fixed;bottom:76px;left:50%;' +
+        'transform:translateX(-50%);z-index:100002;background:#ffffff;' +
+        'color:#111;border:1px solid #c9c9c9;border-radius:8px;' +
+        'padding:8px 14px;font:13px sans-serif;' +
+        'box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  };
+
+  // ---- styles (theme-aware; this module owns them) ------------------
+  const ensureStyle = () => {
+    if (document.getElementById('muse-v318-ui-style')) return;
+    const st = document.createElement('style');
+    st.id = 'muse-v318-ui-style';
+    st.textContent =
+      // the strip: compact, horizontal, host-toolbar sized
+      '#' + STRIP_ID + '{display:inline-flex;align-items:center;' +
+        'gap:2px;margin:0 2px;vertical-align:middle;flex:none}' +
+      '#' + STRIP_ID + '>button{display:inline-flex;align-items:center;' +
+        'justify-content:center;width:var(--muse-strip-btn,28px);' +
+        'height:var(--muse-strip-btn,28px);min-width:24px;padding:4px;' +
+        'border:none;border-radius:8px;background:transparent;' +
+        'color:inherit;cursor:pointer;font-size:16px;line-height:1;' +
+        'box-shadow:none}' +
+      '#' + STRIP_ID + '>button:hover{background:rgba(127,127,127,.20)}' +
+      // the fallback dock: v3.17's, unchanged
+      '#' + DOCK_ID + '{position:fixed;right:16px;bottom:16px;' +
+        'z-index:100001;display:flex;flex-direction:column;gap:8px;' +
+        'align-items:stretch}' +
+      '#' + DOCK_ID + '>button{padding:7px 12px;border-radius:999px;' +
+        'border:1px solid #c9c9c9;background:#ffffff;color:#111111;' +
+        'cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.18);' +
+        'font:13px system-ui,sans-serif;text-align:center;' +
+        'white-space:nowrap}' +
+      '#' + DOCK_ID + '>button:hover{filter:brightness(.96)}' +
+      'html[data-theme="dark"] #' + DOCK_ID + '>button{' +
+        'background:#2a2a30;color:#eeeeee;border-color:#555555}' +
+      '@media (prefers-color-scheme:dark){' +
+        'html:not([data-theme="light"]) #' + DOCK_ID + '>button{' +
+        'background:#2a2a30;color:#eeeeee;border-color:#555555}}';
+    (document.head || document.documentElement).appendChild(st);
+  };
+
+  // ---- actions (same mechanics the dock used) -----------------------
+  const broadcastAction = () => {
+    // Toggle the existing 📣 Broadcast panel via its own button, so
+    // the v3.0 open/close + render logic runs exactly as designed.
+    const all = document.querySelectorAll('button');
+    for (const b of all) {
+      if (b.textContent && b.textContent.indexOf('📣') !== -1) {
+        b.click();
+        return;
+      }
+    }
+    const ta = document.getElementById('bcText');
+    const panel = ta && ta.closest ? ta.closest('div') : null;
+    if (panel) {
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    toast('📡 Broadcast panel not ready yet — try again in a moment.');
+  };
+  const lastCheckedAction = () => {
+    const api = window.__museLastChecked317;
+    if (api && typeof api.jumpToLastChecked === 'function') {
+      api.jumpToLastChecked();
+      return;
+    }
+    toast('↩ Last-checked jump not ready yet — try again in a moment.');
+  };
+
+  // ---- neutralise the legacy header placers (as v3.17 did) ---------
+  const parkHeaderPlacers = () => {
+    ['muse-v312-broadcast', 'muse-v310-broadcast'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.tagName === 'BUTTON') el.remove();
+      if (!document.getElementById(id) && document.body) {
+        const d = document.createElement('span');
+        d.id = id;
+        d.setAttribute('data-muse-ui', 'ui-parked');
+        d.style.display = 'none';
+        document.body.appendChild(d);
+      }
+    });
+  };
+
+  // ---- finding the mic: layered heuristics ---------------------------
+  const MIC_RE = /microphone|\bmic\b|voice|dictat|record|speech/i;
+  const labelOf = el => {
+    const a = (el.getAttribute &&
+      (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+    const t = (el.textContent || '').trim();
+    return (a || t).trim();
+  };
+  const isOurs = el => !!(el.closest && el.closest('[data-muse-ui]'));
+
+  // The composer editable, same selection rule the builder module
+  // uses: a visible editable outside our own UI, nearest the bottom.
+  const findComposerEl = () => {
+    const cands = [...document.querySelectorAll(
+      'textarea, [contenteditable="true"], [contenteditable=""]')]
+      .filter(el => !isOurs(el) && el.getClientRects().length > 0);
+    if (!cands.length) return null;
+    cands.sort((a, b) => b.getBoundingClientRect().bottom -
+                         a.getBoundingClientRect().bottom);
+    return cands[0];
+  };
+  // Ancestor chain of the composer (innermost first) — the toolbar
+  // lives somewhere in here.
+  const composerScopes = () => {
+    const ed = findComposerEl();
+    if (!ed) return [];
+    const scopes = [];
+    let node = ed;
+    for (let d = 0; d < 8 && node; d++) {
+      node = node.parentElement;
+      if (!node) break;
+      scopes.push(node);
+    }
+    return scopes;
+  };
+  const buttonsIn = scope =>
+    [...scope.querySelectorAll('button, [role="button"]')]
+      .filter(b => !isOurs(b) && b.id !== 'muse-v310-gear');
+
+  // H1 — aria-label / title text.
+  const micByLabel = scopes => {
+    for (const s of scopes) {
+      for (const b of buttonsIn(s)) {
+        const lab = labelOf(b);
+        if (lab && lab.length <= 60 && MIC_RE.test(lab)) return b;
+      }
+    }
+    return null;
+  };
+  // H2 — icon structure: an SVG <title>, or a mic-ish token in a
+  // class / data-* attribute of the button or a descendant.
+  const micByIcon = scopes => {
+    const tok = /(^|[-_\s])mic(rophone)?($|[-_\s])|microphone|voice[-_]?input/i;
+    for (const s of scopes) {
+      for (const b of buttonsIn(s)) {
+        const t = b.querySelector('svg title');
+        if (t && MIC_RE.test(t.textContent || '')) return b;
+        const nodes = [b, ...b.querySelectorAll('*')];
+        for (const n of nodes) {
+          const attrs = ['class', 'data-icon', 'data-testid', 'data-name'];
+          for (const a of attrs) {
+            const v = (n.getAttribute && n.getAttribute(a)) || '';
+            if (v && tok.test(String(v))) return b;
+          }
+        }
+      }
+    }
+    return null;
+  };
+  // H3 — the v3.10 ⚙️ gear was placed immediately LEFT of the mic
+  // at runtime; the next real button after it in its parent is it.
+  const micByGear = () => {
+    const gear = document.getElementById('muse-v310-gear');
+    if (!gear || !gear.parentNode) return null;
+    const sibs = [...gear.parentNode.querySelectorAll('button, [role="button"]')]
+      .filter(b => !isOurs(b) && b !== gear);
+    const after = sibs.filter(b =>
+      gear.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return after[0] || null;
+  };
+  // H4 — position: the icon-only button beside the send button in
+  // the composer toolbar (or the last icon-only button there).
+  const micByPosition = scopes => {
+    // The toolbar: the innermost composer ancestor that holds the
+    // send button or a cluster of buttons; failing that, the
+    // innermost ancestor holding any buttons at all.
+    let bar = null;
+    for (const s of scopes) {
+      const all = buttonsIn(s);
+      if (all.some(b => /send/i.test(labelOf(b))) || all.length >= 2) {
+        bar = s; break;
+      }
+    }
+    if (!bar) {
+      for (const s of scopes) { if (buttonsIn(s).length) { bar = s; break; } }
+    }
+    if (!bar) return null;
+    const all = buttonsIn(bar);
+    const iconOnly = all.filter(b =>
+      !(b.textContent || '').trim() &&
+      !/attach|emoji|send|plus|\badd\b|gif|image|photo/i.test(labelOf(b)));
+    if (!iconOnly.length) return null;
+    const send = all.find(b => /send/i.test(labelOf(b)) ||
+      (b.textContent || '').trim().toLowerCase() === 'send');
+    if (send) {
+      const before = iconOnly.filter(b =>
+        send.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING);
+      if (before.length) return before[before.length - 1];
+      const after = iconOnly.filter(b =>
+        send.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (after.length) return after[0];
+    }
+    return iconOnly[iconOnly.length - 1];
+  };
+  const findMic = () => {
+    const scopes = composerScopes();
+    const tries = [
+      ['H1 label', () => micByLabel(scopes)],
+      ['H2 icon', () => micByIcon(scopes)],
+      ['H3 gear-neighbor', () => micByGear()],
+      ['H4 position', () => micByPosition(scopes)],
+    ];
+    for (const [name, fn] of tries) {
+      let el = null;
+      try { el = fn(); } catch (e) { /* one heuristic never sinks the rest */ }
+      if (el) {
+        if (loggedVia !== name) {
+          loggedVia = name;
+          console.info('[muse] mic anchor: heuristic ' + name + ' matched');
+        }
+        return el;
+      }
+    }
+    return null;
+  };
+
+  // ---- the builder button, in strip dress or dock dress -------------
+  const dressBuilderForStrip = bb => {
+    if (bb.textContent !== '🛠') bb.textContent = '🛠';
+    bb.title = 'Builder prompt';
+    bb.setAttribute('aria-label', 'Builder prompt');
+    bb.style.cssText = '';
+  };
+  const dressBuilderForDock = bb => {
+    if (bb.textContent !== '🛠 Builder') bb.textContent = '🛠 Builder';
+    bb.title = 'Builder prompt template — insert into the composer';
+    bb.setAttribute('aria-label', 'Builder prompt template');
+    bb.style.cssText = '';
+  };
+
+  // ---- the strip ------------------------------------------------------
+  const makeStripButton = (id, glyph, title, action) => {
+    const b = document.createElement('button');
+    b.id = id;
+    b.type = 'button';
+    b.textContent = glyph;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.addEventListener('click', ev => {
+      ev.preventDefault();
+      action();
+    });
+    return b;
+  };
+  const ensureStrip = mic => {
+    if (!document.body || !mic || !mic.parentNode) return null;
+    ensureStyle();
+    parkHeaderPlacers();
+    let strip = document.getElementById(STRIP_ID);
+    if (!strip) {
+      strip = document.createElement('span');
+      strip.id = STRIP_ID;
+      strip.setAttribute('data-muse-ui', 'mic-strip');
+    }
+    // owned buttons (created once, moved with the strip node)
+    if (!strip.querySelector('#muse-v318-broadcast'))
+      strip.appendChild(makeStripButton('muse-v318-broadcast',
+        '📡', 'Broadcast', broadcastAction));
+    if (!strip.querySelector('#muse-v318-last-checked'))
+      strip.appendChild(makeStripButton('muse-v318-last-checked',
+        '↩', 'Last checked message', lastCheckedAction));
+    // adopt the builder module's button (appendChild moves it; its
+    // click handler survives), dressed icon-only
+    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
+    if (bb) {
+      dressBuilderForStrip(bb);
+      if (bb.parentNode !== strip) strip.insertBefore(bb, strip.children[1] || null);
+    }
+    // stable order: 📡, 🛠, ↩
+    const bc = strip.querySelector('#muse-v318-broadcast');
+    const lc = strip.querySelector('#muse-v318-last-checked');
+    const bbNow = strip.querySelector('[data-muse-ui="builder-btn"]');
+    if (bc && bc !== strip.children[0]) strip.insertBefore(bc, strip.children[0]);
+    if (lc && lc !== strip.children[strip.children.length - 1]) strip.appendChild(lc);
+    if (bbNow && bc && bbNow.previousElementSibling !== bc)
+      strip.insertBefore(bbNow, lc || null);
+    // size the strip's buttons off the mic's own footprint when the
+    // page will tell us (host toolbars run ~28–36px)
+    const r = mic.getBoundingClientRect && mic.getBoundingClientRect();
+    if (r && r.height >= 20 && r.height <= 48)
+      strip.style.setProperty('--muse-strip-btn', Math.round(r.height) + 'px');
+    // park the strip immediately before the mic
+    if (strip.parentNode !== mic.parentNode || strip.nextElementSibling !== mic)
+      mic.parentNode.insertBefore(strip, mic);
+    lastStripLiveAt = Date.now();
+    return strip;
+  };
+
+  // ---- the fallback dock (v3.17's, fallback-only now) -----------------
+  const ensureDock = () => {
+    if (!document.body) return null;
+    ensureStyle();
+    parkHeaderPlacers();
+    let dock = document.getElementById(DOCK_ID);
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = DOCK_ID;
+      dock.setAttribute('data-muse-ui', 'dock');
+      document.body.appendChild(dock);
+    }
+    if (!dock.querySelector('#muse-v318-dock-broadcast')) {
+      const b = document.createElement('button');
+      b.id = 'muse-v318-dock-broadcast';
+      b.type = 'button';
+      b.textContent = '📡 Broadcast';
+      b.title = 'Broadcast to side chats';
+      b.setAttribute('aria-label', 'Broadcast to side chats');
+      b.addEventListener('click', ev => {
+        ev.preventDefault();
+        broadcastAction();
+      });
+      dock.appendChild(b);
+    }
+    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
+    if (bb && bb.parentNode !== dock) {
+      dressBuilderForDock(bb);
+      dock.appendChild(bb);
+    }
+    if (!dock.querySelector('#muse-v318-dock-last-checked')) {
+      const b = document.createElement('button');
+      b.id = 'muse-v318-dock-last-checked';
+      b.type = 'button';
+      b.textContent = '↩ Last checked';
+      b.title = 'Jump to the last checked (seen) message in this chat';
+      b.setAttribute('aria-label', 'Jump to last checked message');
+      b.addEventListener('click', ev => {
+        ev.preventDefault();
+        lastCheckedAction();
+      });
+      dock.appendChild(b);
+    }
+    const bc = dock.querySelector('#muse-v318-dock-broadcast');
+    const lc = dock.querySelector('#muse-v318-dock-last-checked');
+    const bbNow = dock.querySelector('[data-muse-ui="builder-btn"]');
+    if (bc && bc !== dock.children[0]) dock.insertBefore(bc, dock.children[0]);
+    if (lc && lc !== dock.children[dock.children.length - 1]) dock.appendChild(lc);
+    if (bbNow && bc && bbNow.previousElementSibling !== bc)
+      dock.insertBefore(bbNow, lc || null);
+    return dock;
+  };
+
+  // ---- the state machine: strip when a mic exists, dock otherwise ----
+  // The dock comes up immediately at init, so there is never a
+  // zero-UI moment; the strip replaces it the first time a mic
+  // anchor is found, and the dock returns only if the mic stays
+  // gone past a short grace window (composer re-renders blink).
+  const ensureUI = () => {
+    if (!document.body) return;
+    const mic = findMic();
+    if (mic) {
+      ensureStrip(mic);
+      const dock = document.getElementById(DOCK_ID);
+      if (dock) dock.remove();
+      return;
+    }
+    const strip = document.getElementById(STRIP_ID);
+    if (strip && strip.isConnected) {
+      // The mic isn't identifiable this tick but our strip is
+      // still in the tree with all three buttons — the composer
+      // is likely mid-re-render. Leave the UI standing; the next
+      // ticks re-validate the anchor.
+      lastStripLiveAt = Date.now();
+      return;
+    }
+    if (strip) strip.remove();
+    if (Date.now() - lastStripLiveAt < 1500) return; // re-render grace
+    // v3.19: name the mode once per route — a page where the
+    // composer/mic anchor never appears (some side chats) sits
+    // in dock mode by design, and the console should say so.
+    if (v319DockLoggedFor !== location.pathname) {
+      v319DockLoggedFor = location.pathname;
+      console.info('[muse] mic strip: no composer/mic anchor ' +
+        'found on this page — dock fallback active');
+    }
+    ensureDock();
+  };
+
+  ensureUI();
+  let timer = 0;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(ensureUI, 350);
+  };
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(muts => {
+      if (muts.every(m => m.target.closest &&
+                          m.target.closest('[data-muse-ui]'))) return;
+      schedule();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(ensureUI, 2000);
+  // v3.19: SPA route changes get a fast path — re-validate the
+  // anchor immediately instead of waiting out the interval.
+  document.addEventListener('muse-route-change', schedule);
+
+  // exposed for tests / console tinkering
+  window.__museUI318 = { ensureUI, ensureStrip, ensureDock, findMic,
+                         broadcastAction, lastCheckedAction };
+  window.__museDock317 = { ensureDock, broadcastAction, lastCheckedAction };
+  window.__museUI319 = window.__museUI318;
+    console.info('[muse] module mic strip (v3.19) ready');
+  } catch (e) {
+    console.error('[muse] module mic strip (v3.18) init failed:', e);
+  }
+})();
+
+// ======================================================================
+// v3.19 — Route watch: SPA route-change re-adoption.
+//
+// Why this exists (Robert, 2026-12-18: "some functions dont work on
+// sidechat page … sometimes it did though strange"): the script's
+// @match covers every muse.ai page, side chats included, but a
+// userscript runs ONCE per full page load — SPA (pushState)
+// navigations between the main chat and side chats never re-run
+// it, and through v3.18 nothing in the script listened for them.
+// Whether a function worked on a side chat therefore depended on
+// how Robert arrived (fresh load vs in-app navigation) and on
+// whether that module happened to run its own observer/interval
+// loop. This module is the missing signal: it watches the route
+// (wrapped history methods + popstate/hashchange + a 1s poll for
+// routers that bypass all three), logs every change, broadcasts a
+// 'muse-route-change' document event, and immediately re-runs the
+// mic strip's adoption so the UI re-anchors on the new page
+// instead of waiting out its 2s interval.
+// Delete this block (and set @version back to 3.18) to revert.
+// ======================================================================
+(() => {
+  'use strict';
+  try {
+  let lastRoute = location.pathname + location.hash;
+  const notify = why => {
+    const now = location.pathname + location.hash;
+    if (now === lastRoute) return;
+    const from = lastRoute;
+    lastRoute = now;
+    console.info('[muse] route change: ' + from + ' -> ' + now +
+      ' (' + why + ')');
+    try {
+      document.dispatchEvent(new CustomEvent('muse-route-change',
+        { detail: { from, to: now, why } }));
+    } catch (e) { /* the direct call below still covers adoption */ }
+    const ui = window.__museUI319 || window.__museUI318;
+    if (ui && typeof ui.ensureUI === 'function') {
+      try { ui.ensureUI(); } catch (e) { /* strip module guards itself */ }
+    }
+  };
+  const checkNow = () => notify('poll');
+  if (!window.__museRoute319) {
+    const origPush = history.pushState;
+    const origReplace = history.replaceState;
+    history.pushState = function (...args) {
+      const r = origPush.apply(this, args);
+      notify('pushState');
+      return r;
+    };
+    history.replaceState = function (...args) {
+      const r = origReplace.apply(this, args);
+      notify('replaceState');
+      return r;
+    };
+    window.addEventListener('popstate', () => notify('popstate'));
+    window.addEventListener('hashchange', () => notify('hashchange'));
+    setInterval(checkNow, 1000);
+    window.__museRoute319 = { checkNow, route: () => lastRoute };
+  }
+    console.info('[muse] module route watch (v3.19) ready');
+  } catch (e) {
+    console.error('[muse] module route watch (v3.19) init failed:', e);
+  }
 })();
