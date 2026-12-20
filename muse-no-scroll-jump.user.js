@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.26
+// @version      3.27
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back).
+// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back), and (v3.27) the auto-approve module's Always-allow selection is absolute — when a card offers an Always-allow variant, the one-time Allow is never clicked in its place.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -2806,7 +2806,12 @@
   // Watches for Muse's permission/approval cards and clicks Allow for
   // Robert — the "Always allow / Always approve" variant when the card
   // offers one, else the plain Allow/Approve button (his words:
-  // "'always approve' if available"). Behaviour modelled on the vendored
+  // "'always approve' if available"). v3.27 (Robert, Dec 20) makes that
+  // preference ABSOLUTE: if an always-variant exists on the card at all
+  // — even one still rendering and not yet clickable — the one-time
+  // Allow is never clicked in its place; the scan waits for the always
+  // button, and aaClick re-checks for an always-variant at click time
+  // before any one-time click lands. Behaviour modelled on the vendored
   // homieyangg/muse-auto-approve extension (vendor/muse-auto-approve),
   // re-implemented here in this script's own terms:
   //  - Muse marks its approval cards in the DOM
@@ -2877,15 +2882,20 @@
   };
 
   // First always-button and first once-button inside a scope, if any.
+  // v3.27: anyAlways records that an always-variant EXISTS in the scope
+  // even when it is not clickable yet (still rendering, momentarily
+  // disabled) — its mere presence forbids clicking the one-time Allow.
   const aaButtons = scope => {
-    let always = null, once = null;
+    let always = null, once = null, anyAlways = false;
     scope.querySelectorAll(AA_BTN_SEL).forEach(b => {
-      if (!aaClickable(b) || b.closest('[data-muse-ui]')) return;
+      if (b.closest('[data-muse-ui]')) return;
       const role = aaClassify(b);
+      if (role === 'always') anyAlways = true;
+      if (!aaClickable(b)) return;
       if (role === 'always' && !always) always = b;
       else if (role === 'once' && !once) once = b;
     });
-    return always || once ? { always, once } : null;
+    return always || once ? { always, once, anyAlways } : null;
   };
 
   // Card roots currently on the page: Muse-marked cards first, then
@@ -2950,6 +2960,22 @@
     if (!aaClickable(target)) return;
     const role = aaClassify(target);
     if (role !== 'always' && role !== 'once') return;
+    // v3.27: a one-time click must re-prove at click time that the card
+    // offers NO always-variant — one may have rendered during the
+    // settle delay. If one exists anywhere up to the card root, stand
+    // down and let the next scan click the always button instead.
+    if (role === 'once') {
+      let node = target.parentElement, blocked = false;
+      for (let i = 0; node && i < 6 && !blocked; i++,
+           node = node.parentElement) {
+        node.querySelectorAll(AA_BTN_SEL).forEach(b => {
+          if (b !== target && !b.closest('[data-muse-ui]') &&
+              aaClassify(b) === 'always') blocked = true;
+        });
+        if (node.matches && node.matches(AA_CARD_SEL)) break;
+      }
+      if (blocked) { aaSchedule(); return; }
+    }
     aaClickedBtns.add(target);
     target.click();
     aaSession++;
@@ -3006,8 +3032,16 @@
         }
         continue;
       }
-      const target = pick.always || pick.once; // "always" if available
-      if (!target || aaClickedBtns.has(target)) continue;
+      // v3.27: the always preference is absolute — the one-time Allow
+      // is a fallback for cards with NO always-variant at all. If an
+      // always-variant exists but is not clickable yet, wait for it
+      // (short cooldown; the scan retries) rather than clicking once.
+      const target = pick.always || (pick.anyAlways ? null : pick.once);
+      if (!target) {
+        aaCardCool.set(card, Date.now() + AA_SETTLE_MS + 100);
+        continue;
+      }
+      if (aaClickedBtns.has(target)) continue;
       aaCardCool.set(card, Date.now() + AA_SETTLE_MS + AA_COOLDOWN_MS);
       const label = aaLabelOf(target);
       setTimeout(() => aaClick(target, label), AA_SETTLE_MS);
