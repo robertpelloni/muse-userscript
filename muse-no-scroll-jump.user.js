@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.28
+// @version      3.29
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back), and (v3.27) the auto-approve module's Always-allow selection is absolute — when a card offers an Always-allow variant, the one-time Allow is never clicked in its place.
@@ -198,8 +198,18 @@
       el.style.overflowAnchor = 'none';
       pin.raf = requestAnimationFrame(holdFrame);
     } else {
-      pin.top = el.scrollTop;
-      pin.anchor = captureAnchor(el);
+      // v3.29 (Robert, Dec 20): a re-arm must NOT re-capture the
+      // position. Through v3.28 it did (pin.top = el.scrollTop), so a
+      // second Enter landing mid-jump — while the app's post-send
+      // scroll-to-bottom was dragging the view down between hold
+      // frames — re-anchored the pin at the dragged-to position and
+      // the pin then faithfully held him at the bottom ("double enter
+      // snapped to bottom"). A live pin's position is by definition
+      // the position being held: every deliberate gesture releases
+      // the pin first (wheel/touchmove/jump-to-bottom all unpin), so
+      // a re-arm can only ever capture app drag, never user intent.
+      // Extend the hold and restart the momentum grace; keep the
+      // originally armed top + anchor.
       pin.armedAt = now; // v3.24: a re-arm restarts the momentum grace
       if (now + PIN_BASE_MS > pin.until) pin.until = now + PIN_BASE_MS;
     }
