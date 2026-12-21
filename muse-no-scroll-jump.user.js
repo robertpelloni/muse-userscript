@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.27
+// @version      3.28
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back), and (v3.27) the auto-approve module's Always-allow selection is absolute — when a card offers an Always-allow variant, the one-time Allow is never clicked in its place.
@@ -1681,7 +1681,8 @@
       'cursor:pointer;padding:0}' +
     '.muse-msg-tools button.on{background:#3d5a2a;border-color:#9ece6a}' +
     '.muse-msg-tools button.on-star{background:#5a4a2a;border-color:#e0af68}' +
-    '.muse-done{opacity:.55;box-shadow:inset 3px 0 0 #9ece6a}' +
+    '.muse-done{box-shadow:inset 3px 0 0 #9ece6a}' +
+    '.muse-done.muse-dim{opacity:.55}' +
     '.muse-starred{box-shadow:inset -3px 0 0 #e0af68}' +
     '.muse-done.muse-starred{box-shadow:inset 3px 0 0 #9ece6a,' +
       'inset -3px 0 0 #e0af68}' +
@@ -1794,6 +1795,39 @@
     el.appendChild(bar);
   };
 
+  // v3.28 (Robert, Dec 20): a read (✔'d) message keeps full opacity
+  // while it is on screen; the gray-out (.muse-dim, opacity .55) lands
+  // only once the message has scrolled offscreen, and lifts again if
+  // it scrolls back into view. The mark itself — store entry, ✔ button
+  // state, green edge — is unchanged and still immediate; only the
+  // dimming is deferred. syncDim settles the state at mark time from
+  // the element's rect; the observer tracks it from there.
+  let dimObserver = null;
+  const syncDim = el => {
+    if (!el.classList.contains('muse-done')) {
+      el.classList.remove('muse-dim');
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const off = r.bottom <= 0 || r.top >= window.innerHeight;
+    el.classList.toggle('muse-dim', off);
+  };
+  const watchDim = el => {
+    if (!dimObserver) {
+      dimObserver = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          en.target.classList.toggle('muse-dim', !en.isIntersecting);
+        });
+      });
+    }
+    dimObserver.observe(el);
+    syncDim(el);
+  };
+  const unwatchDim = el => {
+    if (dimObserver) dimObserver.unobserve(el);
+    el.classList.remove('muse-dim');
+  };
+
   const applyState = el => {
     const k = keyOf(el);
     if (!k) return;
@@ -1801,6 +1835,7 @@
     const starred = !!starsFor()[k];
     el.classList.toggle('muse-done', done);
     el.classList.toggle('muse-starred', starred);
+    if (done) watchDim(el); else unwatchDim(el); // v3.28
     const db = el.querySelector(':scope > [data-muse-ui="tools"] ' +
                                 '[data-muse-ui="done-btn"]');
     if (db) db.classList.toggle('on', done);
@@ -3116,7 +3151,8 @@
       if (!host) { bar.remove(); return; }
       if (keep.has(host) || (s && s.contains(host))) return;
       bar.remove();
-      host.classList.remove('muse-msg', 'muse-done', 'muse-starred');
+      host.classList.remove('muse-msg', 'muse-done', 'muse-starred',
+                            'muse-dim');
       delete host.dataset.museKey;
     });
   };
