@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse Reader — cloud TTS page reader
-// @version      1.1
+// @version      1.2
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-reader.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-reader.user.js
-// @description  Reads the page's main content aloud with a cloud text-to-speech voice (OpenAI or ElevenLabs), highlighting each sentence and keeping it centered as it reads. Click any highlighted sentence to start reading from there.
+// @description  Reads the page's main content aloud with a cloud text-to-speech voice (OpenAI or ElevenLabs), highlighting each sentence and keeping it centered as it reads. Click any highlighted sentence to start reading from there. Lives as one small 🔊 icon beside the composer mic — the panel opens only when you click it.
 // @match        https://muse.ai/*
 // @exclude      https://docs.google.com/*
 // @exclude      https://sheets.google.com/*
@@ -27,7 +27,22 @@
   'use strict';
 
   // ---------------------------------------------------------------------------
-  // Muse Reader v1.1
+  // Muse Reader v1.2
+  //
+  // v1.2 (Dec 20, 2026): ICON, NOT A PANEL. v1.1's 312px control panel sat
+  // fixed at bottom-right from the moment the page loaded, on top of the
+  // app's own bottom-right controls (and the sibling scroll script's 🧰
+  // Tools button/panel, which live in the same corner) — Robert's report:
+  // "muse reader is covering all controls, please inject as icon next to
+  // others." Now the Reader's entire at-rest presence is ONE small 🔊
+  // button injected inline into the sibling script's mic strip
+  // (#muse-v318-strip, beside 📡 🛠 ↩ ⬇ in the composer toolbar), or —
+  // fallbacks, in order — its dock, a strip of its own placed before the
+  // mic via the sibling's exposed findMic(), or a lone fixed icon. The
+  // panel starts hidden and opens only from the icon; it closes from the
+  // icon again, its ✕ button, an outside click, or Esc. A keeper
+  // (MutationObserver + 2 s interval + muse-route-change, the sibling's
+  // own cadence) re-seats the icon if the SPA re-renders it away.
   //
   // v1.1 (Dec 20, 2026): SCOPED TO muse.ai. v1.0 matched *://*/* — every
   // page in the browser — and its sentence highlighting splits text nodes
@@ -42,7 +57,7 @@
   // a contenteditable subtree (which also keeps the Muse composer
   // itself out of the highlighter's reach).
   //
-  // Design notes:
+  // Design notes (v1.0):
   // - SEPARATE script from muse-no-scroll-jump.user.js; they share only the
   //   house conventions (IIFE, guarded storage, controls that always report
   //   their outcome). Nothing here touches the other script's state.
@@ -72,6 +87,8 @@
   if (location.hostname !== 'muse.ai') return;
 
   const PANEL_ID = 'muse-reader-panel';
+  const ICON_ID = 'muse-reader-icon';   // v1.2: the Reader's only at-rest UI
+  const RSTRIP_ID = 'muse-reader-strip'; // v1.2: own strip, used only when the sibling's is absent
   if (document.getElementById(PANEL_ID)) return; // already injected
 
   // --- guarded GM storage (storage access can throw in hardened profiles) ---
@@ -165,14 +182,32 @@
     .muse-reader-sentence.muse-reader-current { background: rgba(255, 170, 0, 0.62); outline: 1px solid rgba(180, 110, 0, 0.85); }
     .muse-reader-block-current { outline: 2px dashed rgba(255, 170, 0, 0.9) !important; outline-offset: 3px; }
     #${PANEL_ID} { position: fixed; right: 16px; bottom: 16px; width: 312px; z-index: 2147483000;
+      display: none;
       background: #14181f; color: #e8eaed; border: 1px solid #2c333f; border-radius: 12px;
       box-shadow: 0 8px 30px rgba(0,0,0,0.45); font: 13px/1.45 system-ui, "Segoe UI", sans-serif; }
+    #${PANEL_ID}.mr-open { display: block; }
     #${PANEL_ID} * { box-sizing: border-box; }
     #${PANEL_ID} .mr-head { display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 12px; border-bottom: 1px solid #2c333f; cursor: pointer; user-select: none; }
+      padding: 8px 12px; border-bottom: 1px solid #2c333f; user-select: none; }
     #${PANEL_ID} .mr-title { font-weight: 600; }
+    #${PANEL_ID} .mr-close { flex: none; line-height: 1; padding: 3px 8px; }
     #${PANEL_ID} .mr-body { padding: 10px 12px 12px; }
-    #${PANEL_ID}.mr-collapsed .mr-body { display: none; }
+    /* v1.2: the icon — the Reader's entire at-rest presence. In the sibling's
+       mic strip (or the Reader's own strip) it mirrors the strip-button
+       dress; in the sibling's dock the dock's own pill rule dresses it;
+       .mr-fixed is the last-resort lone fixed icon. */
+    #${RSTRIP_ID} { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px;
+      vertical-align: middle; flex: none; }
+    #${ICON_ID} { display: inline-flex; align-items: center; justify-content: center;
+      width: var(--muse-strip-btn, 32px); height: var(--muse-strip-btn, 32px);
+      min-width: 24px; padding: 4px; border: none; border-radius: 8px;
+      background: transparent; color: inherit; cursor: pointer; font-size: 16px;
+      line-height: 1; box-shadow: none; }
+    #${ICON_ID}:hover { background: rgba(127,127,127,0.20); }
+    #${ICON_ID}.mr-open { background: rgba(127,127,127,0.30); }
+    #${ICON_ID}.mr-fixed { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
+      width: 40px; height: 40px; border-radius: 999px; background: #232a35;
+      border: 1px solid #39414f; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
     #${PANEL_ID} .mr-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
     #${PANEL_ID} .mr-row label { flex: 0 0 92px; color: #aeb6c2; }
     #${PANEL_ID} select, #${PANEL_ID} input[type="text"], #${PANEL_ID} input[type="password"] {
@@ -192,15 +227,16 @@
       border: 1px solid #2c333f; min-height: 30px; word-wrap: break-word; }
     #${PANEL_ID} .mr-status.mr-ok { border-color: #2e7d46; color: #9fd8ae; }
     #${PANEL_ID} .mr-status.mr-error { border-color: #a33; color: #f2a9a9; }
-    @media print { #${PANEL_ID} { display: none; } }
+    @media print { #${PANEL_ID}, #${ICON_ID} { display: none; } }
   `;
   document.documentElement.appendChild(style);
 
   // --- panel --------------------------------------------------------------------
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
+  panel.setAttribute('data-muse-ui', 'reader-panel');
   panel.innerHTML = `
-    <div class="mr-head"><span class="mr-title">🔊 Muse Reader</span><span class="mr-chev">▾</span></div>
+    <div class="mr-head"><span class="mr-title">🔊 Muse Reader</span><button class="mr-close" id="mr-close" title="Close panel" aria-label="Close panel">✕</button></div>
     <div class="mr-body">
       <div class="mr-row"><label for="mr-provider">Provider</label>
         <select id="mr-provider">
@@ -243,6 +279,122 @@
       <div class="mr-status" id="mr-status">Ready. Open this panel on an article page, paste a key, Test voice, then ▶ Read.</div>
     </div>`;
   document.body.appendChild(panel);
+
+  // --- panel open/close (v1.2) --------------------------------------------------
+  // The panel is hidden unless .mr-open is set. It opens only from the
+  // icon (or the Tampermonkey menu) and closes from the icon again, the
+  // ✕ button, an outside click, or Esc — it never sits over the page.
+  const isPanelOpen = () => panel.classList.contains('mr-open');
+  function openPanel() {
+    panel.classList.add('mr-open');
+    if (iconBtn) { iconBtn.classList.add('mr-open'); iconBtn.setAttribute('aria-expanded', 'true'); }
+    if (!R.extracted) ensureExtracted();
+  }
+  function closePanel() {
+    panel.classList.remove('mr-open');
+    if (iconBtn) { iconBtn.classList.remove('mr-open'); iconBtn.setAttribute('aria-expanded', 'false'); }
+  }
+  function togglePanel() { if (isPanelOpen()) closePanel(); else openPanel(); }
+
+  // --- the icon (v1.2) ------------------------------------------------------------
+  // One small 🔊 button, injected inline next to the other controls: the
+  // sibling scroll script's mic strip in the composer toolbar is the home
+  // (its own strip CSS dresses the button — same size, same hover). The
+  // fallbacks keep it a single icon if the strip isn't there: the sibling's
+  // dock, a strip of our own placed before the mic via the sibling's
+  // exposed findMic(), or a lone fixed icon. A keeper re-seats it after
+  // SPA re-renders, on the sibling's own cadence (MutationObserver + 2 s
+  // interval + muse-route-change).
+  let iconBtn = null;
+  function makeIcon() {
+    if (iconBtn) return iconBtn;
+    const b = document.createElement('button');
+    b.id = ICON_ID;
+    b.type = 'button';
+    b.textContent = '🔊';
+    b.title = 'Muse Reader — read the page aloud';
+    b.setAttribute('aria-label', 'Muse Reader — read the page aloud');
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('data-muse-ui', 'reader-icon');
+    b.addEventListener('click', ev => { ev.preventDefault(); togglePanel(); });
+    iconBtn = b;
+    return b;
+  }
+  function dressIcon(mode) {
+    if (!iconBtn) return;
+    iconBtn.classList.toggle('mr-fixed', mode === 'fixed');
+    const want = mode === 'dock' ? '🔊 Reader' : '🔊';
+    if (iconBtn.textContent !== want) iconBtn.textContent = want;
+  }
+  function ensureIcon() {
+    if (!document.body) return;
+    const btn = makeIcon();
+    const strip = document.getElementById('muse-v318-strip');
+    if (strip) {
+      if (btn.parentNode !== strip) strip.appendChild(btn);
+      const rs0 = document.getElementById(RSTRIP_ID);
+      if (rs0 && !rs0.childNodes.length) rs0.remove();
+      dressIcon('strip');
+      return;
+    }
+    const dock = document.getElementById('muse-v318-dock');
+    if (dock) {
+      if (btn.parentNode !== dock) dock.appendChild(btn);
+      const rs1 = document.getElementById(RSTRIP_ID);
+      if (rs1 && !rs1.childNodes.length) rs1.remove();
+      dressIcon('dock');
+      return;
+    }
+    const ui = window.__museUI319 || window.__museUI318;
+    let mic = null;
+    try { mic = ui && typeof ui.findMic === 'function' ? ui.findMic() : null; }
+    catch (e) { mic = null; }
+    if (mic && mic.parentNode) {
+      let rs = document.getElementById(RSTRIP_ID);
+      if (!rs) {
+        rs = document.createElement('span');
+        rs.id = RSTRIP_ID;
+        rs.setAttribute('data-muse-ui', 'reader-strip');
+      }
+      if (btn.parentNode !== rs) rs.appendChild(btn);
+      dressIcon('own');
+      const r = mic.getBoundingClientRect && mic.getBoundingClientRect();
+      if (r && r.height >= 20 && r.height <= 48)
+        rs.style.setProperty('--muse-strip-btn', Math.round(r.height) + 'px');
+      if (rs.parentNode !== mic.parentNode || rs.nextElementSibling !== mic)
+        mic.parentNode.insertBefore(rs, mic);
+      return;
+    }
+    if (btn.parentNode !== document.body) document.body.appendChild(btn);
+    dressIcon('fixed');
+  }
+  let iconSched = 0;
+  function scheduleIcon() {
+    if (iconSched) return;
+    iconSched = setTimeout(() => { iconSched = 0; try { ensureIcon(); } catch (e) { /* keeper retries */ } }, 60);
+  }
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    new MutationObserver(muts => {
+      if (muts.every(m => m.target.closest &&
+          (m.target.closest('[data-muse-ui]') || m.target.closest('#' + PANEL_ID)))) return;
+      scheduleIcon();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(() => { try { ensureIcon(); } catch (e) { /* keeper retries */ } }, 2000);
+  document.addEventListener('muse-route-change', scheduleIcon);
+  ensureIcon();
+
+  // Outside click / Esc close the open panel (v1.2). The icon's own click
+  // toggles and is excluded here; clicks inside the panel are its business.
+  document.addEventListener('click', e => {
+    if (!isPanelOpen()) return;
+    const t = e.target;
+    if (t && t.closest && (t.closest('#' + PANEL_ID) || t.closest('#' + ICON_ID))) return;
+    closePanel();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && isPanelOpen()) closePanel();
+  });
 
   const $ = id => panel.querySelector('#' + id);
   const statusEl = $('mr-status');
@@ -346,7 +498,8 @@
   // document order. If nothing scores, fall back to <body>.
   const BLOCK_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th, figcaption, dd, dt';
   const EXCLUDE_ANCESTOR = 'nav, header, footer, aside, form, button, select, textarea, ' +
-    'script, style, noscript, svg, [aria-hidden="true"], [contenteditable], #' + PANEL_ID;
+    'script, style, noscript, svg, [aria-hidden="true"], [contenteditable], #' + PANEL_ID +
+    ', #' + ICON_ID + ', #' + RSTRIP_ID + ', #muse-v318-strip, #muse-v318-dock';
 
   function isVisible(el) {
     if (!el.getClientRects || !el.getClientRects().length) return false;
@@ -386,7 +539,7 @@
         while (p && p !== el.parentElement) {
           if (p.matches('script, style, noscript, textarea')) return NodeFilter.FILTER_REJECT;
           if (p.isContentEditable) return NodeFilter.FILTER_REJECT; // v1.1: never wrap inside an editable surface
-          if (p.id === PANEL_ID) return NodeFilter.FILTER_REJECT;
+          if (p.id === PANEL_ID || p.id === ICON_ID || p.id === RSTRIP_ID) return NodeFilter.FILTER_REJECT;
           if (p === el) break;
           p = p.parentElement;
         }
@@ -969,11 +1122,10 @@
   });
 
   // --- panel wiring -----------------------------------------------------------------------
-  panel.querySelector('.mr-head').addEventListener('click', () => {
-    panel.classList.toggle('mr-collapsed');
-    panel.querySelector('.mr-chev').textContent = panel.classList.contains('mr-collapsed') ? '▸' : '▾';
-    if (!panel.classList.contains('mr-collapsed') && !R.extracted) ensureExtracted();
-  });
+  // v1.2: the head no longer collapses the panel — the ✕ closes it (the
+  // icon, an outside click, or Esc do the same). Extraction now runs when
+  // the panel is opened (see openPanel).
+  $('mr-close').addEventListener('click', e => { e.stopPropagation(); closePanel(); });
 
   $('mr-provider').addEventListener('change', e => {
     S.provider = e.target.value;
@@ -1053,13 +1205,11 @@
   // --- Tampermonkey menu commands -----------------------------------------------------------
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Muse Reader: Start / Pause reading', () => {
-      panel.style.display = '';
+      openPanel();
       pauseToggle();
     });
     GM_registerMenuCommand('Muse Reader: Stop', () => stopReading());
-    GM_registerMenuCommand('Muse Reader: Toggle panel', () => {
-      panel.style.display = panel.style.display === 'none' ? '' : 'none';
-    });
+    GM_registerMenuCommand('Muse Reader: Toggle panel', () => togglePanel());
   }
 
   // --- init -----------------------------------------------------------------------------------
