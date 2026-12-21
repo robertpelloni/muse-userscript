@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.39
+// @version      3.40
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut..
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -146,6 +146,25 @@
   // never has to click off the box, and never has to click
   // into it either.
   //
+  // v3.40 AMENDMENT (Dec 21, ~08:10–08:20 EST — three
+  // live reports on v3.39 in ten minutes: wheel jitter,
+  // "scroll up wheel not work", "pgup bounces back"). One
+  // cluster, three roots in this layer's holder machinery:
+  // (1) the overrides authorized on the post-gesture grace
+  // (an EVENTS concept) — a method call is never how HIS
+  // move arrives, so the app's own scrollTo passed as his
+  // during every gesture and rule 2 re-based at the app's
+  // position; overrides now authorize on destinations only.
+  // (2) Passed-through wheels/keys never marked the gesture,
+  // so their chained/native movement was restored against;
+  // attribution now precedes routing. (3) The hold restored
+  // an absolute pixel even when the move was the platform
+  // compensating for content inserted above — and adoption
+  // had disabled the browser's own anchoring on the
+  // scroller. Rule 2 re-bases on the compensation signature
+  // now; the anchoring override is gone. Invariant
+  // (tests-v340): the holder NEVER fires on his scroll.
+  //
   // HONEST LIMITS: (a) a native scroll that lands within
   // USER_GRACE_MS after a genuine user gesture in the chat is
   // attributed to the user — an app scroll that happens to land
@@ -233,6 +252,7 @@
   let csPrevAnchor = '';   // its overflow-anchor value before ours
   let holdTop = 0;         // the defended position (exact pixels)
   let holdAtBottom = false;
+  let holdH = 0;           // scrollHeight when the hold was set
   const nearBottom = el =>
     el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_PX;
   const maxTop = el => Math.max(0, el.scrollHeight - el.clientHeight);
@@ -245,12 +265,22 @@
       csCache.style.overflowAnchor = csPrevAnchor || '';
     csCache = el;
     csPrevAnchor = el.style.overflowAnchor || '';
-    // The browser's own scroll anchoring stands down on the chat
-    // scroller while this layer holds it: two anchors correcting
-    // the same position is exactly the old fighting. The script's
-    // pixel hold is the only anchor now (the v3.34 trade, kept).
-    if (enabled) el.style.overflowAnchor = 'none';
+    // v3.40: the browser's scroll anchoring is NO LONGER
+    // disabled on the scroller. Through v3.39 adoption set
+    // overflow-anchor: 'none' (the v3.34 trade): that
+    // disarms the platform's stabilization exactly where
+    // history prepends — the up direction — while rule 2
+    // (v3.40) re-bases on compensation signatures, so the
+    // two need not be enemies. An inline 'none' found
+    // here is the old build's own write (the app styles
+    // anchoring from CSS): clear it, or an upgraded tab
+    // keeps the poisoned value.
+    if (csPrevAnchor === 'none') {
+      el.style.overflowAnchor = '';
+      csPrevAnchor = '';
+    }
     holdTop = el.scrollTop;
+    holdH = el.scrollHeight;
     holdAtBottom = nearBottom(el);
   };
   const convScroller = () => {
@@ -274,6 +304,7 @@
     el.scrollTop = clampTop(el, top);
     if (csCache !== el) adoptScroller(el);
     holdTop = el.scrollTop;
+    holdH = el.scrollHeight;
     holdAtBottom = nearBottom(el);
   };
 
@@ -407,6 +438,22 @@
   window.addEventListener('wheel', e => {
     if (!enabled || !e.isTrusted || e.ctrlKey) return;
     if (!e.deltaY) return; // horizontal-only: not ours to move
+    // v3.40: attribution precedes routing. A wheel over the
+    // conversation that this handler will NOT capture —
+    // over a nested scroller inside it (a code block), over
+    // the ↩ pill — still moves the conversation natively
+    // by scroll chaining, and that movement is HIS. Through
+    // v3.39 those wheels never reached noteUser, so rule 2
+    // restored against the chained scroll: jitter. Wheels
+    // inside the conversation mark the gesture here.
+    {
+      const csA = convScroller();
+      if (csA && e.target && e.target.nodeType === 1 &&
+          (csA.contains(e.target) ||
+           (e.target.closest &&
+            e.target.closest('[data-muse-ui="top-resume"]'))))
+        noteUser();
+    }
     // v3.39 (Robert): wheel over the composer scrolls the
     // conversation — he should not have to click off the
     // box to scroll. The composer region resolves to the
@@ -443,6 +490,12 @@
     }
     if (!enabled || !e.isTrusted) return;
     if (e.key === 'PageDown' || e.key === 'PageUp') {
+      // v3.40: attribution precedes handling — a page key
+      // the context rule passes through still scrolls the
+      // conversation NATIVELY, and that scroll is HIS.
+      // Through v3.39 the pass returned before any
+      // noteUser, so rule 2 restored against it: bounce.
+      noteUser();
       // v3.39: modified page keys are the user's own chords
       // — Ctrl/Meta (browser chords), Shift (selection
       // in an editable) — and are never intercepted.
@@ -466,8 +519,9 @@
     // Home/End/space/arrows are never intercepted (their native
     // scroll is the user's); the keydown only marks the gesture so
     // the hold attributes the scroll that follows to him.
-    if (NAV_KEYS.indexOf(e.key) !== -1 && !keyContextPasses(e.target))
-      noteUser();
+    // v3.40: the marking no longer skips pass contexts —
+    // that native scroll is his, in any context.
+    if (NAV_KEYS.indexOf(e.key) !== -1) noteUser();
   }, true);
 
   // ---- rule 1 (native half): scrollbar + touch are never fought --
@@ -496,6 +550,15 @@
   // destination (rule 3) is the app moving the view on its own:
   // restore the defended position synchronously, in the capture
   // phase, before the frame paints.
+  //
+  // v3.40: the holder now tells a STABILIZATION from a yank.
+  // When content is inserted/removed ABOVE the viewport
+  // (history prepending as he reads up), scroll anchoring —
+  // the browser's, or the app's own compensation — moves
+  // scrollTop by the amount scrollHeight changed, so what
+  // he is reading does not move. Through v3.39 the restore
+  // fired anyway: the bounce-back. A move matching the
+  // compensation signature now RE-BASES the hold instead.
   window.addEventListener('scroll', e => {
     if (!enabled) return;
     const el = e.target;
@@ -504,6 +567,7 @@
     if (!cs || el !== cs) return;
     if (userAttributed()) {
       holdTop = el.scrollTop;
+      holdH = el.scrollHeight;
       holdAtBottom = nearBottom(el);
       return;
     }
@@ -513,30 +577,69 @@
       const mt = maxTop(el);
       if (el.scrollTop !== mt) el.scrollTop = mt;
       holdTop = mt;
+      holdH = el.scrollHeight;
+      return;
+    }
+    const growth = el.scrollHeight - holdH;
+    const delta = el.scrollTop - holdTop;
+    if (delta === 0) {
+      // No movement: silent growth below (appends). Refresh
+      // the height bookkeeping for later signatures.
+      holdH = el.scrollHeight;
+      return;
+    }
+    if (growth !== 0 && Math.abs(delta - growth) <= 2) {
+      // Stabilization, exact: the position compensated by
+      // the height change above it. His place did not move.
+      holdTop = el.scrollTop;
+      holdH = el.scrollHeight;
+      holdAtBottom = nearBottom(el);
+      return;
+    }
+    if (growth > 0 && delta > 0 && delta <= growth + 2 &&
+        el.scrollTop > 4 && el.scrollTop < maxTop(el) - 4) {
+      // The same compensation with appends in between: a
+      // bounded downward shift landing mid-list (a yank to
+      // either extreme is excluded by the landing checks).
+      holdTop = el.scrollTop;
+      holdH = el.scrollHeight;
+      holdAtBottom = nearBottom(el);
       return;
     }
     if (el.scrollTop !== holdTop) el.scrollTop = holdTop;
   }, true);
 
+
   // The app's programmatic scrolls against the conversation
   // scroller are swallowed unless authorized (rules 1/3). The
   // script itself never uses these APIs on the scroller (direct
   // scrollTop assignment only), so nothing of ours is blocked.
+  // v3.40: the overrides authorize on the DESTINATION window
+  // only. Through v3.39 they also stood down for
+  // userAttributed() — but a method call is never how HIS
+  // movement arrives (events + this layer's assignments
+  // only; the script never calls these methods on the
+  // scroller), so the grace only ever served the app's own
+  // scrollTo (stream-follow, pulling DOWN), which passed
+  // as if his during every gesture while rule 2 re-based
+  // at the app's position. (Reproduced in tests-v340.)
+  // The scroll-EVENT listener keeps the grace.
+  const destAuthorized = () => Date.now() < destUntil;
   const origScrollTo = PageElement.prototype.scrollTo;
   PageElement.prototype.scrollTo = function (...args) {
-    if (enabled && !userAttributed() && this === convScroller())
+    if (enabled && !destAuthorized() && this === convScroller())
       return;
     return origScrollTo.apply(this, args);
   };
   const origScrollBy = PageElement.prototype.scrollBy;
   PageElement.prototype.scrollBy = function (...args) {
-    if (enabled && !userAttributed() && this === convScroller())
+    if (enabled && !destAuthorized() && this === convScroller())
       return;
     return origScrollBy.apply(this, args);
   };
   const origIntoView = PageElement.prototype.scrollIntoView;
   PageElement.prototype.scrollIntoView = function (...args) {
-    if (enabled && !userAttributed()) {
+    if (enabled && !destAuthorized()) {
       const cs = convScroller();
       // contains() includes the element itself: a scrollIntoView
       // aimed at the scroller or anything inside it would move
@@ -545,6 +648,7 @@
     }
     return origIntoView.apply(this, args);
   };
+
 
   // ---- rule 3: tap-gated destinations ------------------------------
   // Detection reuses the classifiers the pin era built (ported
@@ -651,8 +755,9 @@
       if (csCache && csCache.isConnected)
         csCache.style.overflowAnchor = csPrevAnchor || '';
     } else if (csCache && csCache.isConnected) {
-      csCache.style.overflowAnchor = 'none';
+      // v3.40: no anchor write on enable; re-base in place.
       holdTop = csCache.scrollTop;
+      holdH = csCache.scrollHeight;
       holdAtBottom = nearBottom(csCache);
     }
     toast('scroll control: ' + (enabled ? 'ON' : 'OFF'));
@@ -671,13 +776,13 @@
     authorize: ms => { destUntil = Date.now() + (ms || DEST_MS); },
     toggle: () => { setEnabled(!enabled); return enabled; },
     enabled: () => enabled,
-    state: () => ({ enabled, holdTop, holdAtBottom, destUntil,
+    state: () => ({ enabled, holdTop, holdH, holdAtBottom, destUntil,
                     lastUserAt, dragScroll,
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.39) ready');
+    console.info('[muse] module scroll control (v3.40) ready');
   } catch (e) {
-    console.error('[muse] module scroll control (v3.39) init failed:', e);
+    console.error('[muse] module scroll control (v3.40) init failed:', e);
   }
 })();
 
@@ -858,6 +963,29 @@
   // issued from a realm no page hook can reach (a worker, or a
   // frame the hook's @match does not cover) — the diag counters
   // now at least prove that negative instead of implying it.
+  //
+  // (8) v3.40 (Dec 21, ~08:07 EST, live, main v3.38 + hook
+  // v1.1): the panel verdict closed the HTTP question for
+  // good — "The companion hook IS running in this tab
+  // (v1.1) and saw, while armed: fetch×2, xhr×0,
+  // beacon×0, ws×9 — bodies read 2, unreadable 0. The
+  // token was in none of the readable ones". Hook execution
+  // PROVEN, both armed fetch bodies read and token-free,
+  // nine socket events while armed: the send travels over
+  // a WebSocket. v1.1 could only sight the socket; hook
+  // v1.2 CAPTURES it (the outgoing payload is inspected
+  // while armed, the frame shape stored as a template
+  // with transport "websocket", the app's live socket
+  // retained for replay), and this script replays learned
+  // socket sends as composed frames through that socket,
+  // with a named refusal — never silence — when no
+  // socket is open. The verdict wordings that called a
+  // socket send unlearnable are rewritten accordingly.
+  // The worker-realm case stays honestly open: if a send
+  // is issued from a worker, no page-realm hook can see
+  // its payload, and the diag counters remain the proof
+  // of that negative — "Open tabs instead" is then the
+  // standing route, and no Learned is ever faked.
   const LS_LEARN = 'museBroadcastLearn';
   const LEARN_FRESH_MS = 24 * 60 * 60 * 1000; // v3.36: was 10 min (defect 4)
   const LEARN_TOKENS_KEPT = 3;
@@ -910,9 +1038,11 @@
     const hs = hookState();
     if (hs.ws && toks && toks.includes(hs.ws.token)) {
       return ' The companion hook SAW the token leave in a ' +
-        'WebSocket frame — the send travels by socket, so there ' +
-        'is no HTTP request to learn; "Open tabs instead" is the ' +
-        'broadcast route.';
+        'WebSocket frame, but no capture was stored — with ' +
+        'hook v1.2 a socket send carrying the token IS the ' +
+        'capture, so this sighting came from an older hook ' +
+        'build, or the capture write failed. Update the hook ' +
+        'to v1.2 or newer, reload this tab, and Learn again.';
     }
     if (!hs.tab) {
       return ' The companion hook (muse-learn-hook) has NOT ' +
@@ -1149,9 +1279,9 @@
                 if (learning && !learning.done) {
                   learning.wsEcho = true;
                   if (ui.statusEl) ui.statusEl.textContent =
-                    'Token seen in a WebSocket frame — still ' +
-                    'watching for the HTTP send until the window ' +
-                    'closes…';
+                    'Token seen in a WebSocket frame — the hook ' +
+                    '(v1.2) captures socket sends too; still ' +
+                    'watching until the window closes…';
                 }
               }
             }).catch(() => { /* ignore */ });
@@ -1169,7 +1299,47 @@
 
   // ---- replay ---------------------------------------------------------
   const jsonEscape = s => JSON.stringify(s).slice(1, -1);
+  // v3.40: a template learned from a WebSocket send (hook
+  // v1.2) replays as FRAMES over the app's own live socket,
+  // retained by the hook in this page realm and published as
+  // __museBroadcastLiveSocket. There is no HTTP request to
+  // replay; the frame is composed from the captured shape
+  // ({{CHAT_ID}} / {{TEXT}} substitution on the captured
+  // frame string, so the byte shape is the app's own).
+  const liveSocket = () => {
+    try { return pageWindow.__museBroadcastLiveSocket || null; }
+    catch (e) { return null; }
+  };
+  const socketOpen = () => {
+    const live = liveSocket();
+    return !!live && typeof live.isOpen === 'function' &&
+           !!live.isOpen();
+  };
+  const broadcastWs = async (tpl, chats, text, report) => {
+    // A JSON frame's text slot takes the escaped form (the
+    // captured token sat inside a JSON string); a raw-string
+    // frame takes the text as-is.
+    const esc = tpl.frameJson === false
+      ? (s => s) : jsonEscape;
+    for (const chat of chats) {
+      const frame = tpl.body.split('{{CHAT_ID}}').join(chat.id)
+                            .split('{{TEXT}}').join(esc(text));
+      let sent = false, why = '';
+      try {
+        const live = liveSocket();
+        if (live && typeof live.send === 'function')
+          sent = !!live.send(frame);
+      } catch (e) { why = String(e && e.message || e); }
+      report(chat, sent, sent ? 'WebSocket frame sent' :
+        (why || 'no live socket open in this tab'));
+      await new Promise(r => setTimeout(r, 600));
+    }
+  };
   const broadcast = async (tpl, chats, text, report) => {
+    if (tpl.transport === 'websocket') {
+      await broadcastWs(tpl, chats, text, report);
+      return;
+    }
     for (const chat of chats) {
       const url = tpl.url.split('{{CHAT_ID}}').join(chat.id);
       const body = tpl.body.split('{{CHAT_ID}}').join(chat.id)
@@ -1262,6 +1432,10 @@
         ui.statusEl.textContent = 'Learning (armed in another tab): ' +
           'send this exact message in any open muse.ai tab now →  ' +
           shared.tokens[shared.tokens.length - 1];
+      } else if (tpl && tpl.transport === 'websocket') {
+        ui.statusEl.textContent = 'Send action learned ✓ — ' +
+          'WebSocket send, via the app\'s live connection (' +
+          new Date(tpl.learnedAt).toLocaleString() + ').';
       } else if (tpl) {
         ui.statusEl.textContent = 'Send action learned ✓ (' +
           new Date(tpl.learnedAt).toLocaleString() + ').';
@@ -1384,10 +1558,12 @@
           .map(([k, v]) => k + '×' + v).join(', ');
         let msg = 'Not learned after 90 s. ';
         if (mine.wsEcho) {
-          msg += 'The token WAS seen in a WebSocket frame, but no ' +
-            'HTTP send carrying it was captured — if the send ' +
-            'itself travels by socket there is no HTTP request to ' +
-            'learn; use "Open tabs instead" for broadcast. ';
+          msg += 'The token WAS seen in a WebSocket frame, but ' +
+            'no capture — HTTP or socket — was stored. With ' +
+            'hook v1.2 the socket send itself is capturable, so ' +
+            'this sighting predates v1.2 or its write failed: ' +
+            'update the companion hook, reload, and Learn ' +
+            'again. ';
         } else if (!seen) {
           msg += 'The watcher saw NO outgoing sends at all in ' +
             'this tab — the app may hold a private copy of fetch ' +
@@ -1429,6 +1605,18 @@
       if (!tpl.idInBody && !tpl.idInUrl) {
         ui.statusEl.textContent = 'The learned request has no chat-id slot — ' +
           're-learn from a chat page whose URL shows its chat id.';
+        return;
+      }
+      if (tpl.transport === 'websocket' && !socketOpen()) {
+        // v3.40: a socket template replays over the app's
+        // own live connection; with no open socket there is
+        // nothing to send through, and the panel must SAY
+        // so — never arm a send that cannot travel.
+        ui.statusEl.textContent = 'The learned send action ' +
+          'travels over the app\'s WebSocket, but no live ' +
+          'socket is open in this tab right now — the ' +
+          'connection may have dropped. Reload the tab so ' +
+          'the app reconnects, or use "Open tabs instead".';
         return;
       }
       if (!armed) {
@@ -3048,6 +3236,45 @@
     const pageWin = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ||
                     window;
     const esc = s => JSON.stringify(s).slice(1, -1);
+    // v3.40: a socket-learned template replays as frames
+    // through the hook-retained live socket, one per
+    // checked session, when a socket is open in THIS tab;
+    // with none open the preset falls back to the honest
+    // clipboard + tabs route and says so.
+    if (tpl.transport === 'websocket') {
+      let live = null;
+      try { live = pageWin.__museBroadcastLiveSocket || null; }
+      catch (e) { /* no facade: fallback below */ }
+      if (live && typeof live.isOpen === 'function' &&
+          live.isOpen() && typeof live.send === 'function') {
+        const escF = tpl.frameJson === false
+          ? (x => x) : esc;
+        let sentN = 0;
+        for (const id of ids) {
+          const frame = tpl.body.split('{{CHAT_ID}}').join(id)
+                                .split('{{TEXT}}')
+                                .join(escF(text));
+          let sent = false;
+          try { sent = !!live.send(frame); } catch (e) { /* no */ }
+          if (sent) sentN++;
+          await new Promise(r => setTimeout(r, 600));
+        }
+        say('Preset "' + name + '": WebSocket frame sent to ' +
+            sentN + ' of ' + ids.length + ' session(s) over ' +
+            'the app\'s live connection.');
+        return;
+      }
+      try {
+        await pageWin.navigator.clipboard.writeText(text);
+      } catch (e) { /* clipboard may refuse; tabs still open */ }
+      ids.forEach(id => window.open('/chat/' + id, '_blank'));
+      say('Preset "' + name + '": the learned send action is ' +
+          'a WebSocket send, but no live socket is open in ' +
+          'this tab right now. Text copied; session tabs ' +
+          'opened instead — reload this tab so the app ' +
+          'reconnects, or paste the text into each tab.');
+      return;
+    }
     let ok = 0;
     say('Broadcasting to ' + targets.length + ' sessions…');
     for (const s of targets) {
