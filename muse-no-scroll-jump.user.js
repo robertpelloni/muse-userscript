@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.31
+// @version      3.32
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31).
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32).
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -2401,6 +2401,59 @@
     if (head && dwOnScreen.has(head) &&
         isRead(head, dwellFor())) reviewShowCurrent();
   };
+
+  // ---- click to mark read (v3.32) ----------------------------------
+  // Robert (Dec 20, 2026): "userscript clicking any message should
+  // mark read." A plain click on a message's content is an
+  // explicit override layered on the passive dwell system: the
+  // message's stored dwell is raised to (at least) its read
+  // threshold in the same GM store dwell uses, and its heat bar
+  // repaints to the read state immediately. One-way only —
+  // clicking never un-marks, and nothing else about dwell changes.
+  // This is NOT the removed legacy apparatus returning: no ✔
+  // tools, no bookmarks, no mark-all — one gesture, one message.
+  //
+  // False-trigger guards:
+  //  - interactive elements inside the message (links, buttons,
+  //    other controls, form fields, editable areas, and our own
+  //    injected UI) — a click there is him USING the message,
+  //    not marking it;
+  //  - a click that ends a text-selection drag (a non-empty,
+  //    non-collapsed selection at click time) is selecting;
+  //  - non-primary mouse buttons never mark.
+  // The handler never calls preventDefault or stopPropagation,
+  // so pinning, selection, link following and the jump buttons
+  // behave exactly as before.
+  const CLICK_INTERACTIVE_SEL =
+    'a, button, [role="button"], input, select, textarea, label, ' +
+    'summary, [contenteditable], [data-muse-ui]';
+  const clickMarkRead = e => {
+    if (!e || (e.button != null && e.button !== 0)) return;
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(CLICK_INTERACTIVE_SEL)) return;
+    const sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    // refresh() stamps dataset.museKey on every rendered message;
+    // a click inside a message lands on a descendant, so walk up
+    // to the stamped element.
+    let el = t;
+    while (el && el !== document.body &&
+           !(el.dataset && el.dataset.museKey))
+      el = el.parentElement;
+    if (!el || !el.dataset || !el.dataset.museKey) return;
+    if (dwCk !== null && convKey() !== dwCk) return;
+    const k = keyOf(el);
+    if (!k) return;
+    const dw = dwellFor();
+    const need = readThreshold(el);
+    if ((dw[k] || 0) >= need) return; // already read — nothing to do
+    dw[k] = need;
+    paintHeat(el, dw);
+    storeSave();
+    renderDwellPanel();
+  };
+  document.addEventListener('click', clickMarkRead);
 
   // ---- checkpoint + conversation transitions ------------------------------
   const dwCheckpoint = () => {
