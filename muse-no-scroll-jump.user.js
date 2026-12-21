@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.35
+// @version      3.36
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -976,8 +976,48 @@
   // built to tell those apart: "saw no sends at all" points at the
   // hooks never seeing traffic; "saw sends, token in none" points
   // at shape/endpoint.
+  // v3.36 audit (Robert, Dec 21: token BROADCAST-LEARN-HS4161
+  // armed, then sent as an ordinary message in the main chat —
+  // and the panel still read "Learn the send action first
+  // (one-time setup)"). Re-reading this capture path line by line:
+  // the v3.25 fixes are real and the matching logic is sound, but
+  // three gaps remained, and each one fails SILENTLY:
+  //  (4) THE SHARED ARMING EXPIRED AFTER 10 MINUTES. Arm, get
+  //      interrupted, send the token later from another tab and
+  //      loadSharedLearn returns null — no match is possible and
+  //      the sending tab's panel just says "One-time setup", the
+  //      exact text Robert quoted back. The arming now stays
+  //      matchable for 24 hours; it ends when a capture consumes
+  //      it or a fresh Learn click replaces it, not by the clock.
+  //  (5) THE HOOKS ARE INSTALLED AT document-idle — AFTER the
+  //      app has loaded. An app that captures its own reference
+  //      to fetch during startup sends through that copy forever,
+  //      and no wrapper installed later on window.fetch can see
+  //      the traffic. Source in THIS file cannot go back in time;
+  //      the fix is the companion script muse-learn-hook.user.js
+  //      (@run-at document-start, page realm), which installs
+  //      the same capture hooks before the app's first script
+  //      runs and writes the same template record this module
+  //      reads. The liveness interval below now also flips this
+  //      panel to Learned when a template lands in shared
+  //      storage while this tab sits armed (a same-tab capture
+  //      by the companion fires no 'storage' event here).
+  //  (6) A SEND THAT BYPASSED EVERY HOOK PRODUCED NO VERDICT —
+  //      the panel sat on "Learning…" until the 90 s diagnostic,
+  //      and only in the arming tab. The interval below now
+  //      watches for the armed token RENDERED as a sent message
+  //      in the page (outside this script's own UI and outside
+  //      any composer/input): that sighting means the send
+  //      happened through a channel the hooks cannot see, and
+  //      the panel says exactly that, by name, within seconds.
+  //      The armed status line also reports what this tab's
+  //      watcher has seen so far, live, instead of a bare token.
+  // What source still cannot fix: an installed build older than
+  // the fixes (the token is armed by whatever build is running),
+  // and a send that travels only over a WebSocket (no HTTP
+  // request exists to template — the WS verdict path stands).
   const LS_LEARN = 'museBroadcastLearn';
-  const LEARN_FRESH_MS = 10 * 60 * 1000;
+  const LEARN_FRESH_MS = 24 * 60 * 60 * 1000; // v3.36: was 10 min (defect 4)
   const LEARN_TOKENS_KEPT = 3;
   let learning = null; // {token, tokens, done, seen, detail, wsEcho, diag, armedAt}
   const loadSharedLearn = () => {
@@ -1242,6 +1282,7 @@
   const ui = {};
   const build = () => {
     const btn = document.createElement('button');
+    btn.setAttribute('data-muse-bc-ui', '1'); // v3.36: excluded from the token-sighting scan
     btn.textContent = '📣 Broadcast';
     btn.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:99998;' +
       'background:#222;color:#fff;padding:8px 14px;border-radius:8px;' +
@@ -1249,6 +1290,7 @@
     document.body.appendChild(btn);
 
     const panel = document.createElement('div');
+    panel.setAttribute('data-muse-bc-ui', '1'); // v3.36: the panel prints the token itself — never let the sighting scan count it
     panel.style.cssText = 'position:fixed;bottom:60px;left:16px;z-index:99999;' +
       'width:340px;max-height:78vh;overflow:auto;background:#1c1c1e;color:#eee;' +
       'border:1px solid #555;border-radius:10px;padding:12px;' +
@@ -1293,8 +1335,15 @@
         // "One-time setup" text below.
         ui.statusEl.textContent = learning.diag;
       } else if (learning && !learning.done) {
+        // v3.36: report what this tab's watcher has seen so far —
+        // a bare token plus silence is what made every earlier
+        // failure indistinguishable from "still waiting".
+        const seen = Object.entries(learning.seen || {})
+          .map(([k, v]) => k + '×' + v).join(', ');
         ui.statusEl.textContent = 'Learning: send this exact message in ' +
-          'any open muse.ai tab now →  ' + learning.token;
+          'any open muse.ai tab now →  ' + learning.token +
+          (seen ? '  (this tab\u2019s watcher has seen ' + seen +
+            ' since arming — none carried the token yet)' : '');
       } else if (shared) {
         ui.statusEl.textContent = 'Learning (armed in another tab): ' +
           'send this exact message in any open muse.ai tab now →  ' +
@@ -1437,7 +1486,7 @@
             d.unreadable + '; the token appeared in NO readable ' +
             'body. ';
         }
-        msg += 'The token stays armed for 10 minutes and is ' +
+        msg += 'The token stays armed for 24 hours (v3.36) and is ' +
           'shared with your other muse.ai tabs — send it in any ' +
           'tab, or click "Learn send action" to arm a fresh one.';
         mine.diag = msg;
@@ -1515,6 +1564,57 @@
       .some(b => b.textContent &&
                  b.textContent.indexOf('📣') !== -1);
     if (!alive) build();
+    // v3.36 (audit defects 5 and 6): two flips that must not wait
+    // for a panel reopen or the 90 s diagnostic.
+    try {
+      if (!learnActive() || !ui.statusEl) return;
+      const sharedNow = loadSharedLearn();
+      const armAt = (learning && !learning.done && learning.armedAt) ||
+        (sharedNow && sharedNow.armedAt) || 0;
+      const tplNow = loadTpl();
+      if (tplNow && armAt && (tplNow.learnedAt || 0) >= armAt) {
+        // A capture landed while this tab sat armed — in another
+        // tab, or in THIS tab via the document-start companion
+        // hook (whose same-tab write fires no 'storage' event).
+        if (learning && !learning.done) learning.done = true;
+        if (ui.learnBtn) ui.learnBtn.textContent =
+          'Re-learn send action';
+        if (ui.renderStatus) ui.renderStatus();
+        return;
+      }
+      // DOM sighting verdict: the armed token rendered as a sent
+      // message in the page — outside this script's own UI (the
+      // panel prints the token itself) and outside any composer
+      // or input (where the token sits BEFORE sending) — while no
+      // capture has landed means the send happened through a
+      // channel this tab's hooks cannot see. Name it, keep
+      // watching: a capture anywhere still flips to Learned.
+      const toks = armedTokens();
+      if (!toks.length) return;
+      const walker = document.createTreeWalker(document.body,
+        NodeFilter.SHOW_TEXT);
+      let sighted = null;
+      let node;
+      while ((node = walker.nextNode())) {
+        const el = node.parentElement;
+        if (!el) continue;
+        if (el.closest('[data-muse-bc-ui]')) continue;
+        if (el.closest('textarea, input, [contenteditable]')) continue;
+        const hit = toks.find(t =>
+          node.nodeValue && node.nodeValue.includes(t));
+        if (hit) { sighted = hit; break; }
+      }
+      if (sighted && !(learning && learning.sighting === sighted)) {
+        if (learning) learning.sighting = sighted;
+        ui.statusEl.textContent = 'Your token message is ON this ' +
+          'page — the send happened, but no HTTP request carrying ' +
+          'it was captured in this tab. That is the case the ' +
+          'document-start companion hook (muse-learn-hook) exists ' +
+          'for; without it, "Open tabs instead" is the working ' +
+          'route. Still watching — a capture in any tab flips ' +
+          'this panel to Learned.';
+      }
+    } catch (e) { /* the verdict must never break the page */ }
   }, 3000);
     console.info('[muse] module broadcast (v3.0) ready');
   } catch (e) {
