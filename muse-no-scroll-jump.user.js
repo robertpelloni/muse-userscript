@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.29
+// @version      3.31
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus: mark messages complete and jump back to the last one, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, collapse-above-last-completed, labeled bookmarks, an unread divider, in-conversation search, per-chat scroll-position memory, choice-selector clicks that hold your place, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the "Always allow" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder and last-checked — the v3.17 fixed dock remains as fallback — and a jump-to-last-checked-message action (v3.17), route-robust module init for side-chat pages (v3.19), broadcast Learn that reads Request-object and non-string bodies plus sendBeacon and diagnoses WebSocket sends (v3.20), broadcast Learn with cross-tab armed tokens, a token history and a close-of-window traffic diagnostic (v3.25), jump-to-last-checked that keeps loading above until it finds the checked message or hits the beginning (v3.20), a clear-all for bookmarks and completed marks across all chats (v3.21), the read-to line capped at the last \u2714-checked message (v3.22) and clamped back to it when scrolling had already pushed it past (v3.23), holding your place when a new message arrives while you are scrolled up (v3.24), a 400 ms momentum grace so wheel events trailing a click cannot kill a just-armed pin (v3.24), auto-marking messages read after 5 s continuously on screen while you are scrolled up (v3.25), and save-point visualization: the pinned message is highlighted and a tick on a scrollbar rail marks it (click the tick to jump back), and (v3.27) the auto-approve module's Always-allow selection is absolute — when a card offers an Always-allow variant, the one-time Allow is never clicked in its place.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31).
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -356,9 +356,9 @@
 
   const pinStyle = document.createElement('style');
   pinStyle.textContent =
-    // Blue outline + tint: distinct from the green ✔ bar (an inset
-    // box-shadow) and the amber bookmark bar, and outline/background
-    // don't fight those box-shadows when a message is both.
+    // Blue outline + tint, deliberately unlike the dwell heat
+    // bar's warm edge (v3.31): outline/background don't fight the
+    // heat bar when a message carries both.
     '.muse-pin-anchor{outline:2px solid rgba(138,180,248,.8) !important;' +
       'outline-offset:-2px;background:rgba(138,180,248,.09)}' +
     '.muse-pin-rail{position:fixed;width:6px;z-index:99997;' +
@@ -462,6 +462,28 @@
     }
     if (e.key === 'Enter' && !e.shiftKey &&
         e.target.closest('[contenteditable], textarea')) armPin();
+  }, true);
+  // v3.31 (Robert, Dec 20): keyboard scrolling releases the pin.
+  // Through v3.30 the only release paths were wheel / touchmove /
+  // scrollbar drag / jump-to-bottom click — PageUp, PageDown, Home,
+  // End, space and the arrow keys never released it, so while a pin
+  // was armed the capture-phase scroll listener restored the
+  // pinned position against every keyboard scroll AND counted the
+  // displacement as activity that extended the hold (up to the
+  // 120 s cap): "very hard to pgdn pgup". A key scroll is
+  // unambiguous deliberate intent — no momentum grace applies to
+  // keys. Keys typed into the composer or any editable field are
+  // text input, not scroll gestures, and never release.
+  const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End', ' ',
+    'Spacebar', 'ArrowUp', 'ArrowDown'];
+  document.addEventListener('keydown', e => {
+    if (!pin) return;
+    if (SCROLL_KEYS.indexOf(e.key) === -1) return;
+    const t = e.target;
+    if (t && t.closest && t.closest(
+      '[contenteditable], textarea, input, select, [data-muse-ui]'))
+      return;
+    unpin();
   }, true);
   // The chat's own "jump to bottom" control is an explicit user intent to
   // go to the bottom. v2.1 armed/refreshed the pin on ANY button click, so
@@ -1465,39 +1487,55 @@
 })();
 
 // ======================================================================
-// v3.2 — Toolbox: mark complete, bookmarks, presets, sessions checklist
-// + broadcast, draft autosave, collapse, unread divider, search,
-// scroll memory, export/import.
+// v3.2 — Toolbox: presets, sessions checklist + broadcast, draft
+// autosave, in-conversation search, export/import — and, since
+// v3.31, the dwell place-keeping system described below.
 //
-// MESSAGE IDENTITY: the v3.1 code never identified message elements (it
-// only finds the scroller), and the app exposes no stable per-message id
-// this script can rely on. So a message's key is
+// v3.31 (Robert, Dec 20, 2026): this module's read-tracking was
+// REBUILT. Through v3.30 it carried a hand-operated apparatus —
+// ✔ complete marks, a read-to line with an unread divider, ★
+// bookmarks, a 5 s auto-mark, collapse-above-last-✔,
+// jump-to-last-checked, and scroll-position memory. Robert: "the
+// current mark read/current reading line, bookmark, manually
+// mark read, all of it is just trying to achieve that, so please
+// remove it all and reimplement a better solution to achieve
+// it." All of it is removed — code, UI, styles, storage keys;
+// the auditable list is in BUILD-v3.31-REPORT.md — and replaced
+// by the dwell system further below: per-message on-screen dwell
+// gated on the window being visible AND focused, length-scaled
+// read thresholds, heat edge bars, jump-to-last-unread with
+// auto-load, jump-to-bottom, a skip guard, and a
+// full-conversation missed-content review pass. The visible
+// surface is deliberately just the two jumps (mic strip / dock /
+// panel); everything else is engine.
+//
+// MESSAGE IDENTITY: the app exposes no stable per-message id
+// this script can rely on, so a message's key is
 //   fnv1a(normalized text, first 1200 chars) + ':' + index among messages
-// and marks/bookmarks are stored under conversation key -> message key.
-// Tradeoff (accepted, per brief): if the app re-renders the same text at
-// a different index, or edits a message's text, a mark can detach. The
-// first line of each message is stored alongside bookmarks as a sanity
-// snippet.
+// and dwell is stored under conversation key -> message key.
+// Tradeoff (accepted, per brief): if the app re-renders the
+// same text at a different index, or edits a message's text, a
+// key can detach; lookups fall back to the hash half.
 //
 // STORAGE: one object in Tampermonkey storage (GM_setValue/GM_getValue,
-// key 'museToolboxV1') so Tampermonkey's own sync carries everything;
-// localStorage under the same key is the fallback when GM_* is absent,
-// and a fallback-era localStorage copy is migrated into GM on sight.
-// v3.7: explicit actions (✔/★/preset/import) write synchronously and
-// any pending debounced write flushes on pagehide — through v3.6 the
-// 250 ms debounce was the only path, so a refresh inside the window
-// lost the change. A store that exists but cannot be read/parsed
-// blocks writes instead of being overwritten by fresh defaults.
-// ======================================================================
+// key 'museToolboxV1') so Tampermonkey's own sync carries
+// everything; localStorage under the same key is the fallback
+// when GM_* is absent, and a fallback-era localStorage copy is
+// migrated into GM on sight. v3.7: explicit actions (preset
+// save, import) write synchronously and any pending debounced
+// write flushes on pagehide — through v3.6 the 250 ms debounce
+// was the only path, so a refresh inside the window lost the
+// change. A store that exists but cannot be read/parsed blocks
+// writes instead of being overwritten by fresh defaults.
+// =====================================================================
 (() => {
   try {
   const STORE_KEY = 'museToolboxV1';
   const hasGM = typeof GM_setValue === 'function' &&
                 typeof GM_getValue === 'function';
-  const emptyStore = () => ({ marks: {}, presets: {}, bookmarks: {},
-    sessions: {}, drafts: {}, lastSeen: {}, scrollPos: {},
-    showArchived: false, autoApprove: true, autoMarkRead: true,
-    aaTotal: 0, aaLog: [] });
+  const emptyStore = () => ({ presets: {}, sessions: {}, drafts: {},
+    dwell: {}, dwellResume: {}, showArchived: false,
+    autoApprove: true, heat: true, aaTotal: 0, aaLog: [] });
   // v3.7: the load outcome matters. parseStore returns the stored
   // object, undefined when nothing is stored under the key, or null
   // when a value EXISTS but cannot be parsed. Through v3.6 all three
@@ -1544,6 +1582,12 @@
     return obj ? Object.assign(emptyStore(), obj) : emptyStore();
   };
   let store = storeLoad();
+  // v3.31: legacy read-tracking keys are deleted on sight — marks,
+  // bookmarks, lastSeen, scrollPos and autoMarkRead belonged to
+  // the apparatus the dwell system replaces, and dropping them
+  // here means the next storeSave writes a store without them.
+  ['marks', 'bookmarks', 'lastSeen', 'scrollPos', 'autoMarkRead']
+    .forEach(k => { delete store[k]; });
   let saveTimer = 0;
   const writeStoreNow = () => {
     if (!storeWritable) return;
@@ -1683,19 +1727,13 @@
   const style = document.createElement('style');
   style.textContent =
     '.muse-msg{position:relative}' +
-    '.muse-msg-tools{position:absolute;top:4px;right:6px;z-index:50;' +
-      'display:flex;gap:4px;opacity:0;transition:opacity .15s}' +
-    '.muse-msg:hover .muse-msg-tools{opacity:1}' +
-    '.muse-msg-tools button{background:#222;color:#fff;border:1px solid #555;' +
-      'border-radius:6px;width:24px;height:24px;font-size:13px;line-height:1;' +
-      'cursor:pointer;padding:0}' +
-    '.muse-msg-tools button.on{background:#3d5a2a;border-color:#9ece6a}' +
-    '.muse-msg-tools button.on-star{background:#5a4a2a;border-color:#e0af68}' +
-    '.muse-done{box-shadow:inset 3px 0 0 #9ece6a}' +
-    '.muse-done.muse-dim{opacity:.55}' +
-    '.muse-starred{box-shadow:inset -3px 0 0 #e0af68}' +
-    '.muse-done.muse-starred{box-shadow:inset 3px 0 0 #9ece6a,' +
-      'inset -3px 0 0 #e0af68}' +
+    // v3.31: the dwell heat bar — a 3px edge bar per message,
+    // cold (faint blue) at zero dwell, warming to solid orange
+    // at the read threshold. A child element with
+    // pointer-events:none: it never touches the message text
+    // and never intercepts a click.
+    '.muse-heat{position:absolute;left:0;top:0;bottom:0;width:3px;' +
+      'border-radius:2px;pointer-events:none}' +
     '.muse-flash{outline:2px solid #8ab4f8 !important;' +
       'background:rgba(138,180,248,.13)}' +
     '.muse-hit{outline:2px solid #e0af68 !important}';
@@ -1719,6 +1757,7 @@
   //    pin's scrollTo/scrollBy/scrollIntoView overrides cannot block.
   const jumpToEl = el => {
     if (!el) return;
+    dwNavSuppressUntil = Date.now() + 1500; // v3.31: our own jumps are not skips
     document.dispatchEvent(new WheelEvent('wheel'));
     const s = scrollerEl();
     if (s) {
@@ -1732,204 +1771,88 @@
     setTimeout(() => el.classList.remove('muse-flash'), 1600);
   };
 
-  // ---- marks + bookmarks ---------------------------------------------
-  const marksFor = () => (store.marks[convKey()] =
-    store.marks[convKey()] || {});
-  const starsFor = () => (store.bookmarks[convKey()] =
-    store.bookmarks[convKey()] || {});
+  // ---- dwell: the place-keeping system (v3.31) ---------------------
+  // v3.31 (Robert, Dec 20, 2026) REPLACES the entire legacy
+  // read-tracking apparatus — manual ✔ marks, the read-to line /
+  // unread divider, ★ bookmarks, the 5 s auto-mark, collapse-above-
+  // last-✔, jump-to-last-checked, and scroll-position memory.
+  // Robert's words: "the current mark read/current reading line,
+  // bookmark, manually mark read, all of it is just trying to
+  // achieve that, so please remove it all and reimplement a better
+  // solution to achieve it" — "that" being: "all i want is to not
+  // lose my place… heatmap per message and record how long any
+  // given message has been on the screen, and then detect which
+  // messages have gone unread and just make sure it's easy to
+  // auto-load content and auto-scroll back up to where we left
+  // off, and if i do something silly like skipping over a giant
+  // block of a hundred messages and obviously not reading them it
+  // will indicate to me or just not let me do it."
+  //
+  // THE MODEL: every message accrues DWELL — milliseconds spent
+  // genuinely on screen. Dwell accrues ONLY while all three gates
+  // hold (Robert: "only count browser windows that are actually on
+  // screen and focused"):
+  //   (a) the message is on screen — the geometric test the old
+  //       auto-mark used: visible slice >= half the message, or
+  //       half the viewport for messages taller than the viewport;
+  //   (b) document.visibilityState === 'visible';
+  //   (c) the window is focused (document.hasFocus()).
+  // A message in a background tab, an unfocused window, or off
+  // screen accrues ZERO. Gate transitions bank every open segment
+  // exactly once, so nothing double-counts across focus flips.
+  //
+  // READ = dwell >= a length-scaled threshold (READ_BASE_MS +
+  // READ_MS_PER_WORD per word, ~230 wpm, clamped). Tunables:
+  const READ_BASE_MS = 1500;    // flat allowance per message
+  const READ_MS_PER_WORD = 260; // ~230 words per minute
+  const READ_MIN_MS = 2000;     // even a one-liner takes a beat
+  const READ_MAX_MS = 120000;   // a wall of text caps at 2 minutes
+  const DWELL_CHECKPOINT_MS = 1000; // bank + repaint cadence
+  const SKIP_MIN_COUNT = 20;    // unread messages jumped in one go
+  const SKIP_MS_PER_MSG = 120;  // faster per message than this = a skip
+  const DWELL_PRUNE_MAX = 3000; // stored dwell keys per chat
+  //
+  // STORAGE: store.dwell[convKey][msgKey] = total dwell ms, in the
+  // same GM store as everything else. store.dwellResume[convKey]
+  // = the first-unread key as of the last checkpoint, so a fresh
+  // page load knows where "where he left off" is. IDENTITY is the
+  // usual msgKey (text hash + index); lookups fall back to the
+  // hash half because the index shifts when older messages load
+  // above (the same fallback the old jump-to-last-checked used).
+  // HONEST LIMIT: messages from before v3.31 have no dwell history
+  // and therefore count as UNREAD until dwelled — that is the
+  // point of the Review pass below, and the panel says so.
+  let dwNavSuppressUntil = 0; // script-initiated jumps are not skips
 
-  // v3.25: ONE mark-writing path. Through v3.24 the \u2714 button's
-  // click handler was the only writer of a mark; the auto-mark dwell
-  // module (further below) now writes through this same function, so
-  // a dwell-earned \u2714 is indistinguishable from a clicked one:
-  // same store key and shape (marks[convKey][msgKey] = 1), same
-  // synchronous storeFlush, same applyState rendering, same
-  // collapse-button refresh, and the same syncReadToLine call that
-  // lets the v3.23 clamp settle the read-to line on the newest
-  // \u2714. Returns true when the mark state actually changed.
-  const setMarked = (el, on) => {
+  const dwellFor = () => (store.dwell[convKey()] =
+    store.dwell[convKey()] || {});
+  const wordCache = new WeakMap();
+  const wordCount = el => {
+    let w = wordCache.get(el);
+    if (w == null) {
+      const t = cleanText(el);
+      w = t ? t.split(' ').length : 0;
+      wordCache.set(el, w);
+    }
+    return w;
+  };
+  const readThreshold = el => Math.min(READ_MAX_MS, Math.max(READ_MIN_MS,
+    READ_BASE_MS + wordCount(el) * READ_MS_PER_WORD));
+  const dwellOf = (el, dw) => {
     const k = keyOf(el);
-    if (!k) return false;
-    const marks = marksFor();
-    if (on) { if (marks[k]) return false; marks[k] = 1; }
-    else { if (!marks[k]) return false; delete marks[k]; }
-    storeFlush(); // explicit action — write now, not in 250 ms
-    applyState(el);
-    updateCollapseBtn();
-    syncReadToLine(); // v3.23: read-to line follows the last \u2714
-    return true;
+    return (k && dw && dw[k]) || 0;
   };
-
-  const attachTools = el => {
-    if (el.querySelector(':scope > [data-muse-ui="tools"]')) return;
-    el.classList.add('muse-msg');
-    const bar = document.createElement('div');
-    bar.className = 'muse-msg-tools';
-    bar.setAttribute('data-muse-ui', 'tools');
-    const doneBtn = document.createElement('button');
-    doneBtn.textContent = '✔';
-    doneBtn.title = 'Mark complete (click again to unmark)';
-    doneBtn.setAttribute('data-muse-ui', 'done-btn');
-    doneBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      const k = keyOf(el);
-      if (!k) return;
-      setMarked(el, !marksFor()[k]); // v3.25: shared mark path
-    });
-    const starBtn = document.createElement('button');
-    starBtn.textContent = '★';
-    starBtn.title = 'Bookmark this message';
-    starBtn.setAttribute('data-muse-ui', 'star-btn');
-    starBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      const k = keyOf(el);
-      if (!k) return;
-      const stars = starsFor();
-      if (stars[k]) {
-        delete stars[k];
-      } else {
-        const label = window.prompt(
-          'Bookmark label (optional — blank uses the first words):', '');
-        if (label === null) return; // cancelled: do not star
-        stars[k] = {
-          label: (label || '').trim(),
-          snippet: cleanText(el).slice(0, 80)
-        };
-      }
-      storeFlush(); // v3.7: explicit action — write now, not in 250 ms
-      applyState(el);
-      renderBookmarks();
-    });
-    bar.appendChild(doneBtn);
-    bar.appendChild(starBtn);
-    el.appendChild(bar);
+  const isRead = (el, dw) => dwellOf(el, dw) >= readThreshold(el);
+  const firstUnreadEl = (msgs, dw) => {
+    for (const el of msgs) if (!isRead(el, dw)) return el;
+    return null;
   };
-
-  // v3.28 (Robert, Dec 20): a read (✔'d) message keeps full opacity
-  // while it is on screen; the gray-out (.muse-dim, opacity .55) lands
-  // only once the message has scrolled offscreen, and lifts again if
-  // it scrolls back into view. The mark itself — store entry, ✔ button
-  // state, green edge — is unchanged and still immediate; only the
-  // dimming is deferred. syncDim settles the state at mark time from
-  // the element's rect; the observer tracks it from there.
-  let dimObserver = null;
-  const syncDim = el => {
-    if (!el.classList.contains('muse-done')) {
-      el.classList.remove('muse-dim');
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    const off = r.bottom <= 0 || r.top >= window.innerHeight;
-    el.classList.toggle('muse-dim', off);
-  };
-  const watchDim = el => {
-    if (!dimObserver) {
-      dimObserver = new IntersectionObserver(entries => {
-        entries.forEach(en => {
-          en.target.classList.toggle('muse-dim', !en.isIntersecting);
-        });
-      });
-    }
-    dimObserver.observe(el);
-    syncDim(el);
-  };
-  const unwatchDim = el => {
-    if (dimObserver) dimObserver.unobserve(el);
-    el.classList.remove('muse-dim');
-  };
-
-  const applyState = el => {
-    const k = keyOf(el);
-    if (!k) return;
-    const done = !!marksFor()[k];
-    const starred = !!starsFor()[k];
-    el.classList.toggle('muse-done', done);
-    el.classList.toggle('muse-starred', starred);
-    if (done) watchDim(el); else unwatchDim(el); // v3.28
-    const db = el.querySelector(':scope > [data-muse-ui="tools"] ' +
-                                '[data-muse-ui="done-btn"]');
-    if (db) db.classList.toggle('on', done);
-    const sb = el.querySelector(':scope > [data-muse-ui="tools"] ' +
-                                '[data-muse-ui="star-btn"]');
-    if (sb) sb.classList.toggle('on-star', starred);
-  };
-
-  const lastMarkedEl = () => {
-    const marks = marksFor();
-    const msgs = findMessages();
-    let found = null;
-    msgs.forEach(el => { if (marks[keyOf(el) || '']) found = el; });
-    return found;
-  };
-  // v3.23 (Robert, Dec 19): v3.22 stopped the read-to line advancing
-  // past the last \u2714, but a line scrolling had ALREADY pushed past
-  // it stayed there. clampReadToLine pulls the stored line back to
-  // the last loaded \u2714 when both are loaded; an unloaded anchor
-  // is left alone (its position vs the \u2714 is unknowable -- it may
-  // be a later \u2714 below the rendered window).
-  const clampReadToLine = () => {
-    const marked = lastMarkedEl();
-    if (!marked) return;
-    const ck = convKey();
-    const cur = store.lastSeen[ck];
-    if (!cur) return;
-    const msgs = findMessages();
-    const curIdx = msgs.findIndex(m => keyOf(m) === cur);
-    if (curIdx < 0) return; // anchor not loaded: cannot compare
-    if (curIdx > msgs.indexOf(marked)) {
-      const mk = keyOf(marked);
-      if (mk) { store.lastSeen[ck] = mk; storeSave(); }
-    }
-  };
-  // On an explicit check/uncheck the line follows the last \u2714
-  // immediately (the observer may not refire for an already-visible
-  // message). Same unloaded-anchor guard as the clamp; unchecking
-  // the final mark clears the line only when no marks remain.
-  const syncReadToLine = () => {
-    const ck = convKey();
-    const marked = lastMarkedEl();
-    if (!marked) {
-      if (!Object.keys(marksFor()).length && store.lastSeen[ck]) {
-        delete store.lastSeen[ck];
-        storeFlush();
-      }
-      return;
-    }
-    const cur = store.lastSeen[ck];
-    const msgs = findMessages();
-    const curIdx = cur ? msgs.findIndex(m => keyOf(m) === cur) : -1;
-    if (cur && curIdx < 0) return; // anchor not loaded: leave it
-    const mk = keyOf(marked);
-    if (mk && cur !== mk) { store.lastSeen[ck] = mk; storeFlush(); }
-  };
-  const jumpToLastMarked = () => {
-    const el = lastMarkedEl();
-    if (!el) { toast('no completed message in this chat yet'); return; }
-    jumpToEl(el);
-  };
-
-  // v3.17: jump to the last CHECKED (seen) message — the one the
-  // unread divider is anchored on (store.lastSeen for this chat),
-  // as opposed to the last ✔-completed one above. Lives inside
-  // this IIFE because store/convKey/keyOf/findMessages/jumpToEl
-  // are not exported; exposed on window for the v3.18 mic-strip
-  // button (and the fallback dock).
-  // v3.20 (Robert, Dec 19): if the checked message is not loaded,
-  // keep loading above — scroll to the top, wait for older messages
-  // to render, check again — until it is found or the beginning of
-  // the chat is reached. Clicking again cancels. Matching also
-  // accepts the text-hash half of the key: the index half shifts
-  // when older messages load above and an element remounts, so an
-  // exact-key-only search could scroll past the very message it
-  // loaded. (Duplicate texts share a hash; the LAST hash match at
-  // or before the exact position wins by taking the final match in
-  // document order only when no exact key exists.)
-  let jumpSearch = null; // {cancelled} while a load-above hunt runs
-  const findCheckedEl = last => {
-    const msgs = findMessages();
-    const exact = msgs.find(m => keyOf(m) === last);
+  // Key lookup with the hash-half fallback (see IDENTITY above).
+  const findByKeyWithHash = (msgs, key) => {
+    if (!key) return null;
+    const exact = msgs.find(m => keyOf(m) === key);
     if (exact) return exact;
-    const hash = String(last).split(':')[0];
+    const hash = String(key).split(':')[0];
     if (!hash) return null;
     let found = null;
     msgs.forEach(m => {
@@ -1938,321 +1861,599 @@
     });
     return found;
   };
-  const jumpToLastChecked = async () => {
-    if (jumpSearch) { // second click cancels the hunt
-      jumpSearch.cancelled = true;
-      jumpSearch = null;
-      toast('stopped loading above');
-      return;
-    }
-    const ck = convKey();
-    const last = store.lastSeen[ck];
-    if (!last) {
-      toast('no checked message tracked in this chat yet');
-      return;
-    }
-    let el = findCheckedEl(last);
-    if (el) { jumpToEl(el); return; }
-    const s = scrollerEl();
-    if (!s) { toast('message list not found on this page'); return; }
-    const hunt = { cancelled: false };
-    jumpSearch = hunt;
-    toast('loading above to find your last checked message — ' +
-          'click again to stop');
-    document.dispatchEvent(new WheelEvent('wheel')); // release pin
-    let staleRounds = 0;
-    let lastSignature = '';
-    for (let round = 0; round < 80; round++) {
-      if (hunt.cancelled || convKey() !== ck) { jumpSearch = null; return; }
-      s.scrollTop = 0;
-      s.dispatchEvent(new Event('scroll', { bubbles: true }));
-      await new Promise(r => setTimeout(r, 700));
-      if (hunt.cancelled || convKey() !== ck) { jumpSearch = null; return; }
-      el = findCheckedEl(last);
-      if (el) {
-        jumpSearch = null;
-        jumpToEl(el);
-        return;
-      }
-      // Beginning test: at the top, with no growth in height,
-      // message count, or first message across 3 rounds, there is
-      // nothing more above to load.
-      const msgs = findMessages();
-      const signature = s.scrollHeight + '|' + msgs.length + '|' +
-        (msgs.length ? (keyOf(msgs[0]) || '') : '');
-      if (s.scrollTop <= 2 && signature === lastSignature) {
-        if (++staleRounds >= 3) break;
-      } else {
-        staleRounds = 0;
-      }
-      lastSignature = signature;
-    }
-    jumpSearch = null;
-    toast('reached the beginning — last checked message not found ' +
-          '(its key may be stale)');
-  };
-  window.__museLastChecked317 = { jumpToLastChecked };
 
-  // ---- collapse everything above the last completed message ---------
-  let collapseBtn = null;
-  const updateCollapseBtn = () => {
-    if (collapseBtn) collapseBtn.disabled = !lastMarkedEl();
+  // ---- heat bars -----------------------------------------------------
+  // A 3px edge bar per message (a child element, never a style on
+  // the text; pointer-events:none). Cold = faint blue at zero
+  // dwell, warming through the hue range as dwell approaches the
+  // read threshold, solid warm orange at read. Steps of 1/12 so
+  // repaints only happen on a visible change.
+  const heatStepOf = (el, dw) =>
+    Math.round(12 * Math.min(1, dwellOf(el, dw) / readThreshold(el)));
+  const heatColor = step => {
+    if (step >= 12) return 'rgba(232,89,12,.95)'; // read: solid warm
+    const r = step / 12;
+    return 'hsla(' + Math.round(205 - 180 * r) + ',85%,55%,' +
+      (0.18 + 0.6 * r).toFixed(2) + ')';
   };
-  const collapseAbove = () => {
-    const target = lastMarkedEl();
-    if (!target) { toast('mark a message complete first'); return; }
-    expandAbove(); // clear any previous collapse before re-collapsing
-    const msgs = findMessages();
-    const idx = msgs.indexOf(target);
-    if (idx <= 0) { toast('nothing above the last completed message'); return; }
-    let n = 0;
-    for (let i = 0; i < idx; i++) {
-      msgs[i].dataset.museDisplay = msgs[i].style.display || '';
-      msgs[i].style.display = 'none';
-      msgs[i].dataset.museHidden = '1';
-      n++;
+  const paintHeat = (el, dw) => {
+    if (store.heat === false) return;
+    let bar = el.querySelector(':scope > .muse-heat');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'muse-heat';
+      bar.setAttribute('data-muse-ui', 'heat');
+      el.appendChild(bar);
     }
-    const bar = document.createElement('div');
-    bar.setAttribute('data-muse-ui', 'collapse-bar');
-    bar.textContent = '▸ ' + n + ' messages above your last ✔ — expand';
-    bar.style.cssText = 'padding:8px 12px;margin:6px 0;cursor:pointer;' +
-      'background:#2a2a2e;color:#eee;border:1px solid #555;' +
-      'border-radius:8px;font:13px sans-serif;text-align:center';
-    bar.addEventListener('click', expandAbove);
-    target.parentElement.insertBefore(bar, target);
+    const step = String(heatStepOf(el, dw));
+    if (bar.dataset.step !== step) {
+      bar.dataset.step = step;
+      bar.style.background = heatColor(Number(step));
+    }
   };
-  const expandAbove = () => {
-    document.querySelectorAll('[data-muse-hidden="1"]').forEach(el => {
-      el.style.display = el.dataset.museDisplay || '';
-      delete el.dataset.museHidden;
-      delete el.dataset.museDisplay;
+  const stripHeat = el => {
+    const bar = el.querySelector(':scope > .muse-heat');
+    if (bar) bar.remove();
+  };
+  const setHeat = on => {
+    store.heat = !!on;
+    storeSave();
+    const dw = dwellFor();
+    findMessages().forEach(el => {
+      if (store.heat) paintHeat(el, dw); else stripHeat(el);
     });
-    document.querySelectorAll('[data-muse-ui="collapse-bar"]')
-      .forEach(el => el.remove());
+    renderDwellPanel();
+  };
+  const renderDwellPanel = () => {
+    if (!ui.panel) return;
+    const tgl = ui.panel.querySelector('[data-muse-ui="heat-toggle"]');
+    if (tgl) tgl.checked = store.heat !== false;
+    if (ui.dwellStatus) {
+      const msgs = findMessages();
+      const dw = dwellFor();
+      const unread = msgs.filter(el => !isRead(el, dw)).length;
+      ui.dwellStatus.textContent = msgs.length
+        ? unread + ' of ' + msgs.length + ' loaded messages unread'
+        : '';
+    }
   };
 
-  // ---- unread divider --------------------------------------------------
-  // "Seen" definition (honest scope): a message counts as seen when its
-  // element actually intersects the chat scroller's viewport while the
-  // browser tab is visible. If the app virtualizes the list, messages
-  // that were never rendered cannot be judged seen or unseen.
-  // v3.22 (Robert, Dec 19): the read-to line (store.lastSeen) may only
-  // advance as far as the last \u2714-checked message in this chat.
-  // Scrolling a message through the viewport no longer pushes the line
-  // past the last message Robert actually checked off; in a chat with
-  // no \u2714 among the loaded messages, the line does not move at all.
-  let seenObserver = null;
-  let dividerPlacedFor = null;
-  const noteSeen = el => {
+  // ---- dwell engine ----------------------------------------------------
+  let dwObserver = null;
+  let dwRoot = null;
+  let dwCk = null;              // conversation the live state belongs to
+  let dwGate = false;           // gates (b)+(c) currently hold
+  const dwOnScreen = new Set(); // elements passing gate (a)
+  const dwWatched = new Set();  // elements the observer watches
+  const dwSegments = new Map(); // el -> segment start (Date.now())
+
+  const dwellGateOpen = () =>
+    document.visibilityState === 'visible' && document.hasFocus();
+  const dwBank = () => {
+    if (!dwSegments.size) return;
+    const now = Date.now();
+    const dw = (store.dwell[dwCk] = store.dwell[dwCk] || {});
+    dwSegments.forEach((since, el) => {
+      const k = keyOf(el);
+      if (k) dw[k] = (dw[k] || 0) + (now - since);
+    });
+    dwSegments.clear();
+  };
+  const dwBankOne = (el, since) => {
     const k = keyOf(el);
     if (!k) return;
-    const msgs = findMessages();
-    const idx = msgs.indexOf(el);
-    if (idx < 0) return;
-    const marked = lastMarkedEl();
-    if (!marked) return; // no \u2714 loaded in this chat: line holds
-    clampReadToLine(); // v3.23: pull a line already past the \u2714 back
-    if (idx > msgs.indexOf(marked)) return; // past last checked: not read-to
-    const cur = store.lastSeen[convKey()];
-    const curIdx = cur ? msgs.findIndex(m => keyOf(m) === cur) : -1;
-    if (idx >= curIdx) { store.lastSeen[convKey()] = k; storeSave(); }
+    const dw = (store.dwell[dwCk] = store.dwell[dwCk] || {});
+    dw[k] = (dw[k] || 0) + (Date.now() - since);
   };
-  const watchSeen = msgs => {
-    const s = scrollerEl();
-    if (!s) return;
-    if (seenObserver) seenObserver.disconnect();
-    seenObserver = new IntersectionObserver(entries => {
-      if (document.visibilityState !== 'visible') return;
-      entries.forEach(en => { if (en.isIntersecting) noteSeen(en.target); });
-    }, { root: s, threshold: 0.4 });
-    msgs.forEach(el => seenObserver.observe(el));
+  const dwOpenSegments = () => {
+    if (!dwGate) return;
+    const now = Date.now();
+    dwOnScreen.forEach(el => {
+      if (!dwSegments.has(el) && el.isConnected)
+        dwSegments.set(el, now);
+    });
   };
-  const placeDivider = () => {
-    const ck = convKey();
-    if (dividerPlacedFor === ck) return;
-    clampReadToLine(); // v3.23: anchor on the corrected line
-    const last = store.lastSeen[ck];
-    if (!last) { dividerPlacedFor = ck; return; } // first visit: no divider
-    const msgs = findMessages();
-    const idx = msgs.findIndex(m => keyOf(m) === last);
-    if (idx < 0) return; // anchor not rendered (virtualized): retry later
-    dividerPlacedFor = ck;
-    if (idx >= msgs.length - 1) return; // nothing unseen after it
-    if (document.querySelector('[data-muse-ui="divider"]')) return;
-    const div = document.createElement('div');
-    div.setAttribute('data-muse-ui', 'divider');
-    div.textContent = '— new since you last looked —';
-    div.style.cssText = 'padding:6px 12px;margin:8px 0;color:#e0af68;' +
-      'border-top:1px dashed #e0af68;font:12px sans-serif;text-align:center';
-    const first = msgs[idx + 1];
-    first.parentElement.insertBefore(div, first);
+  const dwSetGate = open => {
+    if (open === dwGate) { if (open) dwOpenSegments(); return; }
+    if (!open) dwBank(); // closing the gate banks everything, once
+    dwGate = open;
+    if (open) dwOpenSegments();
   };
+  document.addEventListener('visibilitychange', () => {
+    dwSetGate(dwellGateOpen());
+  });
+  window.addEventListener('focus', () => dwSetGate(dwellGateOpen()));
+  window.addEventListener('blur', () => dwSetGate(false));
+  window.addEventListener('pagehide', () => { dwBank(); storeFlush(); });
 
-  // ---- auto-mark read (v3.25) ---------------------------------------
-  // Robert (Dec 20): "auto mark read all messages on screen for 5
-  // seconds if not at bottom". In this script the \u2714 IS the read
-  // mark: the read-to line (store.lastSeen) is capped at and synced
-  // to the last \u2714 (v3.22/v3.23), so auto-marking means
-  // auto-applying the \u2714 to messages that have genuinely been
-  // read. A message earns it by sitting ON SCREEN continuously for
-  // AM_DWELL_MS while the user is NOT at (or near) the bottom of
-  // the chat and the tab is visible. Leaving the screen, reaching
-  // the bottom, hiding the tab, switching chats, or toggling the
-  // feature off all reset the dwell — brief glimpses while
-  // scrolling through history earn nothing, so the scroll-seen
-  // path (noteSeen) remains the only thing that moves while he
-  // skims. Marks are written through setMarked() — the exact path
-  // a manual \u2714 click takes — after which the v3.23 clamp sync
-  // advances the read-to line to the lowest auto-\u2714 on its
-  // own. Auto-\u2714 is therefore the second way a \u2714 (and so
-  // the line) advances; the first is Robert clicking it himself.
-  // ON by default (store.autoMarkRead; Robert asked for the
-  // behaviour), toggle in the panel and the Tampermonkey menu.
-  const AM_DWELL_MS = 5000;
-  // The pin module's near-bottom test (scrollHeight - scrollTop -
-  // clientHeight <= BOTTOM_PX, BOTTOM_PX = 80) is closure-private
-  // to the first IIFE, so the identical test is applied here
-  // against this module's scrollerEl() — the same scroller
-  // discovery the seen-observer already roots on.
-  const AM_BOTTOM_PX = 80;
-  let amObserver = null;
-  let amRoot = null;
-  const amState = new Map(); // el -> { on, timer, since }
-  const amNearBottom = () => {
-    const s = scrollerEl();
-    if (!s) return true; // no conversation open: nothing may mark
-    return s.scrollHeight - s.scrollTop - s.clientHeight <=
-      AM_BOTTOM_PX;
-  };
-  const amStopTimer = st => {
-    if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
-    st.since = 0;
-  };
-  const amClearAllTimers = () => amState.forEach(amStopTimer);
-  const amTeardown = () => {
-    if (amObserver) { amObserver.disconnect(); amObserver = null; }
-    amRoot = null;
-    amClearAllTimers();
-    amState.clear();
-  };
-  const amStartDwell = el => {
-    const st = amState.get(el);
-    if (!st || st.timer || !st.on) return;
-    if (store.autoMarkRead === false) return;
-    if (document.visibilityState !== 'visible') return;
-    if (amNearBottom()) return;
-    const k = keyOf(el);
-    if (!k || marksFor()[k]) return; // already \u2714: nothing to earn
-    st.since = Date.now();
-    st.timer = setTimeout(() => amFire(el), AM_DWELL_MS);
-  };
-  const amFire = el => {
-    const st = amState.get(el);
-    if (st) { st.timer = 0; st.since = 0; }
-    // Re-verify at fire time: five seconds is long enough for any
-    // gate to have flipped since the dwell started.
-    if (store.autoMarkRead === false) return;
-    if (document.visibilityState !== 'visible') return;
-    if (!st || !st.on || !el.isConnected) return;
-    if (amNearBottom()) return;
-    setMarked(el, true);
-  };
-  const amOnScreen = en => {
-    // Geometric test, not a bare intersectionRatio: a message
-    // taller than twice the viewport can never reach ratio 0.5
-    // (its ceiling is viewportHeight / itsHeight), so a ratio
-    // threshold alone would make long replies un-markable. On
-    // screen = the visible slice is at least half the message
-    // (short messages) or half the viewport (tall ones).
+  const dwOnScreenTest = en => {
     if (!en.isIntersecting || !en.rootBounds) return false;
     const need = 0.5 * Math.min(en.boundingClientRect.height,
                                 en.rootBounds.height);
     return need > 0 && en.intersectionRect.height >= need;
   };
-  const amEntries = entries => {
-    // State-only bookkeeping — no DOM writes in here (a mark is
-    // written only when a dwell fires), and IntersectionObserver
-    // callbacks arrive batched from the browser, so a chat holding
-    // hundreds of message nodes stays cheap.
+  const dwEntries = entries => {
     entries.forEach(en => {
-      const st = amState.get(en.target);
-      if (!st) return;
-      if (!amOnScreen(en)) {
-        st.on = false;
-        amStopTimer(st); // left the screen: dwell resets, no credit
-        return;
+      const el = en.target;
+      if (dwOnScreenTest(en)) {
+        dwOnScreen.add(el);
+        if (dwGate && !dwSegments.has(el))
+          dwSegments.set(el, Date.now());
+      } else {
+        dwOnScreen.delete(el);
+        const since = dwSegments.get(el);
+        if (since != null) { dwSegments.delete(el); dwBankOne(el, since); }
       }
-      st.on = true;
-      amStartDwell(en.target); // no-op while a dwell is running
     });
   };
   // Called from refresh() with the current message set. Membership
-  // is reconciled WITHOUT touching live dwell timers: refresh runs
-  // on every mutation batch, and a dwell that reset on each refresh
-  // could never reach five seconds.
-  const syncAutoMark = msgs => {
-    if (store.autoMarkRead === false || !msgs.length) {
-      if (amObserver || amState.size) amTeardown();
-      return;
+  // is reconciled WITHOUT resetting live segments (the lesson the
+  // old auto-mark learned: a dwell that reset on every refresh
+  // could never accrue).
+  const dwellSync = msgs => {
+    const ck = convKey();
+    if (dwCk === null) dwCk = ck;
+    if (ck !== dwCk) {
+      dwBank();
+      dwOnScreen.clear();
+      dwWatched.clear();
+      if (dwObserver) { dwObserver.disconnect(); dwObserver = null; }
+      dwRoot = null;
+      dwCk = ck;
     }
     const s = scrollerEl();
-    if (!s) { amTeardown(); return; }
-    if (amRoot !== s) {
-      // A different scroller element (chat switch, app re-render):
-      // the old view's dwell belongs to a view that no longer
-      // exists — reset rather than leak marks across chats.
-      amTeardown();
-      amRoot = s;
-      amObserver = new IntersectionObserver(amEntries,
+    if (!s) return;
+    if (dwRoot !== s) {
+      if (dwObserver) dwObserver.disconnect();
+      dwBank();
+      dwOnScreen.clear();
+      dwWatched.clear();
+      dwRoot = s;
+      dwObserver = new IntersectionObserver(dwEntries,
         { root: s, threshold: [0, 0.25, 0.5, 0.75, 1] });
     }
     const keep = new Set(msgs);
-    amState.forEach((st, el) => {
-      if (!keep.has(el)) {
-        amStopTimer(st);
-        if (amObserver) amObserver.unobserve(el);
-        amState.delete(el);
-      }
+    dwSegments.forEach((since, el) => {
+      if (!keep.has(el)) { dwSegments.delete(el); dwBankOne(el, since); }
     });
+    dwOnScreen.forEach(el => { if (!keep.has(el)) dwOnScreen.delete(el); });
+    dwWatched.forEach(el => {
+      if (!keep.has(el)) { dwObserver.unobserve(el); dwWatched.delete(el); }
+    });
+    const dw = dwellFor();
     msgs.forEach(el => {
-      if (!amState.has(el)) {
-        amState.set(el, { on: false, timer: 0, since: 0 });
-        amObserver.observe(el);
-      } else {
-        // Self-heal: an element still known on-screen whose dwell
-        // was cleared (bottom visit, hidden tab) restarts it here.
-        const st = amState.get(el);
-        if (st.on) amStartDwell(el);
-      }
+      if (!dwWatched.has(el)) { dwWatched.add(el); dwObserver.observe(el); }
+      paintHeat(el, dw);
     });
-  };
-  // Reaching the bottom mid-dwell cancels every pending dwell: at
-  // the bottom he is following the live edge, where the
-  // scroll-seen path governs — and a timer started while reading
-  // up-history must not fire down there.
-  document.addEventListener('scroll', e => {
-    if (!amState.size) return;
-    const s = scrollerEl();
-    if (s && e.target === s && amNearBottom()) amClearAllTimers();
-  }, true);
-  // Dwell only accrues while the tab is visible: hiding the tab
-  // breaks the continuity the five seconds are meant to prove.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') amClearAllTimers();
-  });
-  const renderAmToggle = () => {
-    const tgl = ui.panel &&
-      ui.panel.querySelector('[data-muse-ui="am-toggle"]');
-    if (tgl) tgl.checked = store.autoMarkRead !== false;
-  };
-  const setAutoMarkRead = on => {
-    store.autoMarkRead = !!on;
-    storeSave();
-    if (!store.autoMarkRead) amTeardown(); // off: pending dwells die now
-    else syncAutoMark(findMessages());      // on: start watching again
-    renderAmToggle();
   };
 
+  // ---- chips (resume / skip / review) ----------------------------------
+  const chipBtn = label => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'background:#3a3a3e;color:#fff;' +
+      'border:1px solid #666;border-radius:6px;padding:2px 8px;' +
+      'cursor:pointer;font:12px sans-serif';
+    return b;
+  };
+  const makeChip = (id, css) => {
+    let chip = document.querySelector('[data-muse-ui="' + id + '"]');
+    if (chip) return chip;
+    chip = document.createElement('div');
+    chip.setAttribute('data-muse-ui', id);
+    chip.style.cssText = 'position:fixed;z-index:99998;' +
+      'background:#222;color:#fff;padding:7px 10px;border-radius:8px;' +
+      'border:1px solid #555;font:13px sans-serif;display:none;' +
+      'align-items:center;gap:8px;opacity:.97;' + css;
+    document.body.appendChild(chip);
+    return chip;
+  };
+
+  // ---- auto-load above ---------------------------------------------------
+  // Scroll to the top in rounds until the target is found or the
+  // beginning of the chat is reached (beginning test, from the old
+  // jump-to-last-checked: at the top, with no growth in height,
+  // message count, or first message across 3 rounds, there is
+  // nothing more above). One hunt at a time; a new hunt cancels
+  // the previous one.
+  let loadHunt = null; // {cancelled}
+  const loadAboveUntil = async (ck, done) => {
+    const s = scrollerEl();
+    if (!s) return false;
+    if (loadHunt) loadHunt.cancelled = true;
+    const hunt = { cancelled: false };
+    loadHunt = hunt;
+    dwNavSuppressUntil = Date.now() + 1500;
+    document.dispatchEvent(new WheelEvent('wheel')); // release pin
+    let staleRounds = 0, lastSignature = '';
+    for (let round = 0; round < 120; round++) {
+      if (hunt.cancelled || convKey() !== ck) {
+        if (loadHunt === hunt) loadHunt = null;
+        return false;
+      }
+      if (done()) { if (loadHunt === hunt) loadHunt = null; return true; }
+      s.scrollTop = 0;
+      s.dispatchEvent(new Event('scroll', { bubbles: true }));
+      dwNavSuppressUntil = Date.now() + 1500;
+      await new Promise(r => setTimeout(r, 700));
+      if (hunt.cancelled || convKey() !== ck) {
+        if (loadHunt === hunt) loadHunt = null;
+        return false;
+      }
+      if (done()) { if (loadHunt === hunt) loadHunt = null; return true; }
+      const msgs = findMessages();
+      const signature = s.scrollHeight + '|' + msgs.length + '|' +
+        (msgs.length ? (keyOf(msgs[0]) || '') : '');
+      if (s.scrollTop <= 2 && signature === lastSignature) {
+        if (++staleRounds >= 3) break;
+      } else staleRounds = 0;
+      lastSignature = signature;
+    }
+    if (loadHunt === hunt) loadHunt = null;
+    dwNavSuppressUntil = Date.now() + 1500;
+    return done();
+  };
+
+  // ---- resume --------------------------------------------------------------
+  let resumeBusy = false;
+  let resumeAttemptedFor = null;
+  let userInteracted = false;
+  ['wheel', 'touchmove', 'mousedown'].forEach(ev =>
+    document.addEventListener(ev, () => { userInteracted = true; },
+      { capture: true, passive: true }));
+  document.addEventListener('keydown', () => { userInteracted = true; },
+    { capture: true, passive: true });
+
+  const resumeToFirstUnread = async () => {
+    if (resumeBusy) { // second invocation stops the load hunt
+      if (loadHunt) loadHunt.cancelled = true;
+      resumeBusy = false;
+      toast('stopped loading above');
+      return;
+    }
+    const ck = convKey();
+    const dw = dwellFor();
+    const target = firstUnreadEl(findMessages(), dw);
+    if (target) {
+      jumpToEl(target);
+      toast('resumed — your first unread message');
+      return;
+    }
+    const savedKey = store.dwellResume[ck];
+    if (!savedKey) { toast('nothing unread — you are caught up'); return; }
+    resumeBusy = true;
+    toast('loading above to find your first unread message — ' +
+          'Resume again to stop');
+    await loadAboveUntil(ck, () =>
+      !!findByKeyWithHash(findMessages(), savedKey) ||
+      !!firstUnreadEl(findMessages(), dw));
+    resumeBusy = false;
+    if (convKey() !== ck) return;
+    const msgs = findMessages();
+    const el = findByKeyWithHash(msgs, savedKey) ||
+               firstUnreadEl(msgs, dw);
+    if (el) { jumpToEl(el); toast('resumed — your first unread message'); }
+    else toast('loaded everything above — no unread message found');
+  };
+  // Auto-resume, once per conversation per page load, and only
+  // while Robert has not touched anything yet: if he is already
+  // interacting, the Resume chip/button is one tap away instead.
+  // Auto-scroll only ever targets an already-rendered message —
+  // auto-LOADING a whole history on page load would be a rude
+  // surprise; the load hunt is always one explicit tap.
+  const maybeAutoResume = () => {
+    const ck = convKey();
+    if (resumeAttemptedFor === ck || userInteracted) return;
+    const msgs = findMessages();
+    if (!msgs.length) return; // not rendered yet: retried next cycle
+    resumeAttemptedFor = ck;
+    const target = firstUnreadEl(msgs, dwellFor());
+    if (!target) return;
+    if (dwOnScreen.has(target)) return; // already looking at it
+    jumpToEl(target);
+  };
+  // Jump to bottom — the second of the two controls Robert asked
+  // v3.31's surface to be (Dec 20: "basically just want jump to
+  // last unread and jump to bottom"). Direct scrollTop assignment
+  // (the pin's overrides cannot block it), a synthetic wheel to
+  // release any pin, and two re-asserts: one past the pin's 400 ms
+  // momentum grace, in case a pin armed a moment ago is still
+  // inside it, and one late, to catch streaming growth.
+  const jumpToBottom = () => {
+    const s = scrollerEl();
+    if (!s) { toast('message list not found on this page'); return; }
+    dwNavSuppressUntil = Date.now() + 2000;
+    document.dispatchEvent(new WheelEvent('wheel')); // release pin
+    const go = () => { s.scrollTop = s.scrollHeight; };
+    go();
+    setTimeout(() => {
+      document.dispatchEvent(new WheelEvent('wheel'));
+      go();
+    }, 450);
+    setTimeout(go, 950);
+  };
+
+  // ---- skip guard ---------------------------------------------------------
+  // Watches the viewport's message range across scroll settles. If
+  // the range jumped forward over >= SKIP_MIN_COUNT unread
+  // messages faster than SKIP_MS_PER_MSG each, he cannot have read
+  // them: a chip says so and offers a one-tap jump back. Indicate
+  // only — v3.31 has NO hard block (per Robert's "indicate to me
+  // or just not let me do it": the indication shipped; a scroll
+  // block was judged too hostile to ship silently). Script-driven
+  // jumps (resume, review, search) suppress the detector briefly,
+  // and it arms only after the first settle so the app's own
+  // initial positioning never trips it.
+  let skipState = null; // {firstKey, count}
+  let vpPrev = null;    // {top, bottom, at}
+  let vpArmed = false;
+  let vpSettleTimer = 0;
+  const viewportRange = () => {
+    const s = scrollerEl();
+    if (!s) return null;
+    const msgs = findMessages();
+    if (!msgs.length) return null;
+    const sr = s.getBoundingClientRect();
+    let top = -1, bottom = -1;
+    for (let i = 0; i < msgs.length; i++) {
+      const r = msgs[i].getBoundingClientRect();
+      if (r.bottom > sr.top && r.top < sr.bottom) {
+        if (top < 0) top = i;
+        bottom = i;
+      } else if (top >= 0 && r.top >= sr.bottom) break;
+    }
+    return top < 0 ? null : { top, bottom, msgs };
+  };
+  document.addEventListener('scroll', e => {
+    const s = scrollerEl();
+    if (!s || e.target !== s) return;
+    if (!vpPrev) {
+      const v = viewportRange();
+      if (v) vpPrev = { top: v.top, bottom: v.bottom, at: Date.now() };
+      return;
+    }
+    clearTimeout(vpSettleTimer);
+    vpSettleTimer = setTimeout(skipSettle, 200);
+  }, true);
+  const skipSettle = () => {
+    const v = viewportRange();
+    if (!v) return;
+    const prev = vpPrev;
+    vpPrev = { top: v.top, bottom: v.bottom, at: Date.now() };
+    if (!vpArmed) { vpArmed = true; return; } // first settle just arms
+    if (Date.now() < dwNavSuppressUntil) return;
+    if (reviewState) return;
+    if (!prev) return;
+    const gapStart = prev.bottom + 1, gapEnd = v.top - 1;
+    if (gapEnd < gapStart) return;
+    const gapCount = gapEnd - gapStart + 1;
+    if (Date.now() - prev.at > gapCount * SKIP_MS_PER_MSG) return;
+    const dw = dwellFor();
+    const unread = [];
+    for (let i = gapStart; i <= gapEnd; i++) {
+      if (!isRead(v.msgs[i], dw)) unread.push(v.msgs[i]);
+    }
+    if (unread.length < SKIP_MIN_COUNT) return;
+    skipState = { firstKey: keyOf(unread[0]), count: unread.length };
+    skipChipSig = ''; // force the chip to re-render
+    renderSkipChip();
+    toast('you skipped ' + unread.length + ' unread messages');
+  };
+  let skipChipSig = '';
+  const renderSkipChip = () => {
+    const chip = makeChip('skip-chip', 'left:16px;bottom:64px;');
+    const sig = skipState
+      ? skipState.firstKey + ':' + skipState.count : '';
+    if (sig === skipChipSig) return;
+    skipChipSig = sig;
+    if (!skipState) { chip.style.display = 'none'; return; }
+    chip.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = '⚠ You skipped ' + skipState.count +
+      ' unread messages';
+    const back = chipBtn('Jump back');
+    back.addEventListener('click', skipJumpBack);
+    const x = chipBtn('✕');
+    x.addEventListener('click', () => {
+      skipState = null;
+      renderSkipChip();
+    });
+    chip.appendChild(span);
+    chip.appendChild(back);
+    chip.appendChild(x);
+    chip.style.display = 'flex';
+  };
+  const skipJumpBack = async () => {
+    if (!skipState) return;
+    const ck = convKey();
+    const key = skipState.firstKey;
+    let el = findByKeyWithHash(findMessages(), key);
+    if (!el) {
+      toast('loading above to find the first skipped message…');
+      await loadAboveUntil(ck,
+        () => !!findByKeyWithHash(findMessages(), key));
+      el = findByKeyWithHash(findMessages(), key);
+    }
+    if (el) jumpToEl(el);
+    else toast('first skipped message not found — it may have ' +
+               'been re-rendered under a new key');
+  };
+  const skipHousekeeping = (msgs, dw) => {
+    if (!skipState) return;
+    const el = findByKeyWithHash(msgs, skipState.firstKey);
+    if (el && isRead(el, dw)) skipState = null;
+    renderSkipChip();
+  };
+
+  // ---- missed-content pass (full conversation) -------------------------
+  // Robert (Dec 20): "i want to also process over the whole
+  // conversation and look for everything i may have missed before
+  // to be sure i've seen/read it all." The pass auto-loads the
+  // ENTIRE conversation (the load-above hunt run to the beginning),
+  // computes the missed set (dwell under threshold — which, for
+  // anything from before v3.31, means never dwelled at all), and
+  // walks him through it in order: "Missed N of M", one tap per
+  // next message, auto-advancing when the current one crosses its
+  // read threshold while on screen. HONEST LIMITS: the set covers
+  // the messages the app will render at once; if the app windows
+  // the list, unrendered messages cannot be judged. And "missed"
+  // means "no dwell record", not proof he never saw the words on
+  // some other device or day.
+  let reviewState = null; // {keys, total, ck}
+  let reviewRun = null;   // {cancelled} while a pass is active
+  const renderReviewChip = (text, mode) => {
+    const chip = makeChip('review-chip',
+      'left:50%;transform:translateX(-50%);bottom:16px;');
+    if (!text) { chip.style.display = 'none'; chip.innerHTML = ''; return; }
+    chip.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = text;
+    chip.appendChild(span);
+    if (mode === 'walk') {
+      const next = chipBtn('Next ▸');
+      next.addEventListener('click', reviewNext);
+      const done = chipBtn('Done');
+      done.addEventListener('click', () =>
+        stopReview('review closed — the heat bars keep your progress'));
+      chip.appendChild(next);
+      chip.appendChild(done);
+    } else if (mode === 'loading') {
+      const stop = chipBtn('Stop');
+      stop.addEventListener('click', () => stopReview('review stopped'));
+      chip.appendChild(stop);
+    }
+    chip.style.display = 'flex';
+  };
+  const stopReview = msg => {
+    if (reviewRun) reviewRun.cancelled = true;
+    if (loadHunt) loadHunt.cancelled = true;
+    reviewState = null;
+    reviewRun = null;
+    renderReviewChip(null);
+    if (msg) toast(msg);
+  };
+  const startReviewPass = async () => {
+    if (reviewRun) { stopReview('review stopped'); return; }
+    const ck = convKey();
+    const run = { cancelled: false };
+    reviewRun = run;
+    renderReviewChip(
+      'Loading the whole conversation… (Review again to stop)',
+      'loading');
+    await loadAboveUntil(ck, () => false); // to the very beginning
+    if (run.cancelled || convKey() !== ck) {
+      if (reviewRun === run) reviewRun = null;
+      renderReviewChip(null);
+      return;
+    }
+    const msgs = findMessages();
+    const dw = dwellFor();
+    const missed = msgs.filter(el => !isRead(el, dw));
+    if (!missed.length) {
+      reviewRun = null;
+      renderReviewChip(null);
+      toast('review complete — every loaded message is read. ' +
+            'Nothing missed.');
+      return;
+    }
+    reviewState = {
+      keys: missed.map(el => keyOf(el)).filter(Boolean),
+      total: missed.length, ck
+    };
+    reviewShowCurrent();
+  };
+  const reviewShowCurrent = () => {
+    if (!reviewState) return;
+    const msgs = findMessages();
+    const dw = dwellFor();
+    while (reviewState.keys.length) {
+      const el = findByKeyWithHash(msgs, reviewState.keys[0]);
+      if (el && !isRead(el, dw)) {
+        const remaining = reviewState.keys.filter(k => {
+          const e = findByKeyWithHash(msgs, k);
+          return e && !isRead(e, dw);
+        }).length;
+        renderReviewChip('Missed ' + remaining + ' of ' +
+          reviewState.total + ' — read it, then Next', 'walk');
+        jumpToEl(el);
+        return;
+      }
+      reviewState.keys.shift();
+    }
+    const total = reviewState.total;
+    reviewState = null;
+    reviewRun = null;
+    renderReviewChip(null);
+    toast('review complete — all ' + total + ' missed messages ' +
+          'cleared. Nothing left unread.');
+  };
+  const reviewNext = () => {
+    if (!reviewState) return;
+    reviewState.keys.shift(); // past the current one, read or not
+    reviewShowCurrent();
+  };
+  const reviewHousekeeping = () => {
+    if (!reviewState || !reviewState.keys.length) return;
+    const head = findByKeyWithHash(findMessages(),
+                                   reviewState.keys[0]);
+    // Auto-advance only when he actually finished the head message
+    // while looking at it (it is on screen and crossed threshold).
+    if (head && dwOnScreen.has(head) &&
+        isRead(head, dwellFor())) reviewShowCurrent();
+  };
+
+  // ---- checkpoint + conversation transitions ------------------------------
+  const dwCheckpoint = () => {
+    if (dwGate) { dwBank(); dwOpenSegments(); }
+    const ck = convKey();
+    if (ck !== dwCk) return; // the conv-change path owns transitions
+    const dw = dwellFor();
+    const keys = Object.keys(dw);
+    if (keys.length > DWELL_PRUNE_MAX)
+      keys.slice(0, keys.length - DWELL_PRUNE_MAX)
+        .forEach(k => delete dw[k]);
+    const msgs = findMessages();
+    let firstUnread = null;
+    msgs.forEach(el => {
+      paintHeat(el, dw);
+      if (!firstUnread && !isRead(el, dw)) firstUnread = el;
+    });
+    if (firstUnread) {
+      const k = keyOf(firstUnread);
+      if (k) store.dwellResume[ck] = k;
+    } else if (msgs.length) {
+      delete store.dwellResume[ck];
+    }
+    storeSave();
+    skipHousekeeping(msgs, dw);
+    reviewHousekeeping();
+  };
+  setInterval(dwCheckpoint, DWELL_CHECKPOINT_MS);
+  dwGate = dwellGateOpen();
+  const dwellOnConvChange = () => {
+    dwBank();
+    dwCk = convKey();
+    dwOnScreen.clear();
+    dwWatched.clear();
+    if (dwObserver) { dwObserver.disconnect(); dwObserver = null; }
+    dwRoot = null;
+    if (loadHunt) loadHunt.cancelled = true;
+    resumeBusy = false;
+    stopReview();
+    skipState = null;
+    skipChipSig = '';
+    renderSkipChip();
+    vpPrev = null;
+    vpArmed = false;
+    resumeAttemptedFor = null;
+    userInteracted = false;
+    dwNavSuppressUntil = Date.now() + 2500;
+  };
+  window.__museDwell331 = {
+    resume: () => resumeToFirstUnread(),
+    bottom: () => jumpToBottom(),
+    review: () => startReviewPass()
+  };
   // ---- composer helpers ------------------------------------------------
   const findComposer = () => {
     const cands = [...document.querySelectorAll(
@@ -2270,13 +2471,27 @@
     return (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')
       ? el.value : (el.innerText || el.textContent || '');
   };
-  const setComposerText = (el, text) => {
+  // v3.31: opts.focus === false writes WITHOUT focusing — the
+  // draft restore below is automatic, and through v3.30 it ran
+  // this on chat arrival and stole keyboard focus from whatever
+  // Robert was doing ("grabbing mouse focus"). Explicit user
+  // actions (preset Load) keep the focus: he clicked, he means
+  // to type.
+  const setComposerText = (el, text, opts) => {
     if (!el) return;
-    el.focus();
+    const wantFocus = !opts || opts.focus !== false;
+    if (wantFocus) el.focus();
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
       const setter = Object.getOwnPropertyDescriptor(
         Object.getPrototypeOf(el), 'value').set;
       setter.call(el, text);
+      el.dispatchEvent(new InputEvent('input',
+        { bubbles: true, inputType: 'insertText', data: text }));
+    } else if (!wantFocus) {
+      // v3.31: unfocused write (draft restore) — the select-all +
+      // insertText path below needs the element focused, so write
+      // the text directly and report the input event instead.
+      el.textContent = text;
       el.dispatchEvent(new InputEvent('input',
         { bubbles: true, inputType: 'insertText', data: text }));
     } else {
@@ -2306,7 +2521,7 @@
     const ed = findComposer();
     if (!ed) return; // composer not rendered yet: retried by init loop
     draftRestoredFor = ck;
-    if (!composerText(ed).trim()) setComposerText(ed, draft);
+    if (!composerText(ed).trim()) setComposerText(ed, draft, { focus: false }); // v3.31: automatic restore never steals focus
   };
   document.addEventListener('input', e => {
     const t = e.target;
@@ -2333,51 +2548,6 @@
         e.target.closest('[contenteditable], textarea') &&
         !e.target.closest('[data-muse-ui]')) clearDraftSoon();
   }, true);
-
-  // ---- scroll-position memory (per conversation) -----------------------
-  let userScrolled = false;
-  ['wheel', 'touchmove'].forEach(ev =>
-    document.addEventListener(ev, () => { userScrolled = true; },
-      { capture: true, passive: true }));
-  let scrollSaveTimer = 0;
-  document.addEventListener('scroll', e => {
-    const s = scrollerEl();
-    if (!s || e.target !== s) return;
-    clearTimeout(scrollSaveTimer);
-    scrollSaveTimer = setTimeout(() => {
-      const msgs = findMessages();
-      const sr = s.getBoundingClientRect();
-      for (const el of msgs) {
-        const r = el.getBoundingClientRect();
-        if (r.bottom > sr.top + 4) {
-          const k = keyOf(el);
-          if (k) {
-            store.scrollPos[convKey()] = { key: k, offset: r.top - sr.top };
-            storeSave();
-          }
-          break;
-        }
-      }
-    }, 500);
-  }, true);
-  // Restore once per conversation visit, and only if the user has not
-  // already scrolled on their own since arriving.
-  let scrollRestoredFor = null;
-  const maybeRestoreScroll = () => {
-    const ck = convKey();
-    if (scrollRestoredFor === ck || userScrolled) return;
-    const saved = store.scrollPos[ck];
-    if (!saved) { scrollRestoredFor = ck; return; }
-    const s = scrollerEl();
-    if (!s) return;
-    const msgs = findMessages();
-    const el = msgs.find(m => keyOf(m) === saved.key);
-    if (!el) return; // anchor not rendered yet: init loop retries
-    scrollRestoredFor = ck;
-    const delta = el.getBoundingClientRect().top -
-                  s.getBoundingClientRect().top;
-    s.scrollTop += delta - (saved.offset || 0);
-  };
 
   // ---- in-conversation search ------------------------------------------
   // Scope: messages currently rendered in the DOM only. If the app
@@ -2542,9 +2712,9 @@
 
   // ---- export / import ---------------------------------------------------
   const exportData = () => ({
-    app: 'muse-userscript', version: 1,
-    marks: store.marks, presets: store.presets,
-    bookmarks: store.bookmarks, sessions: store.sessions
+    app: 'muse-userscript', version: 2,
+    presets: store.presets, sessions: store.sessions,
+    dwell: store.dwell
   });
   const doExport = async () => {
     const json = JSON.stringify(exportData(), null, 2);
@@ -2562,8 +2732,8 @@
   };
   const doImport = () => {
     const raw = window.prompt(
-      'Paste a muse-userscript export JSON (marks, presets, bookmarks ' +
-      'and session checks merge in):', '');
+      'Paste a muse-userscript export JSON (presets, session checks ' +
+      'and dwell records merge in):', '');
     if (!raw) return;
     try {
       const data = JSON.parse(raw);
@@ -2573,8 +2743,7 @@
           dst[k] = Object.assign({}, dst[k], src[k]);
         });
       };
-      mergeNested(store.marks, data.marks);
-      mergeNested(store.bookmarks, data.bookmarks);
+      mergeNested(store.dwell, data.dwell);
       if (data.presets)
         Object.assign(store.presets, data.presets);
       if (data.sessions) Object.keys(data.sessions).forEach(id => {
@@ -2596,29 +2765,6 @@
     }
   };
 
-  // v3.21 — clear ALL bookmarks and completed marks, in EVERY chat
-  // (Robert, Dec 19 2026: "clear all bookmark" + "and marked").
-  // Double-confirmed with live counts; presets, drafts, sessions,
-  // lastSeen and scroll positions are NOT touched.
-  const countEntries = obj => Object.values(obj || {})
-    .reduce((n, per) => n + Object.keys(per || {}).length, 0);
-  const clearAllBookmarksAndMarks = () => {
-    const nb = countEntries(store.bookmarks);
-    const nm = countEntries(store.marks);
-    if (!nb && !nm) { toast('no bookmarks or marks to clear'); return; }
-    if (!window.confirm('Clear ALL bookmarks (' + nb + ') and completed ' +
-      'marks (' + nm + ') in EVERY chat? This cannot be undone.')) return;
-    if (!window.confirm('Really clear all ' + (nb + nm) + '? Presets, ' +
-      'drafts, sessions and scroll positions are NOT touched.')) return;
-    store.bookmarks = {};
-    store.marks = {};
-    storeFlush(); // explicit action — write now, not in 250 ms
-    refresh();
-    renderBookmarks();
-    updateCollapseBtn();
-    toast('cleared ' + nb + ' bookmarks and ' + nm + ' marks');
-  };
-
   // ---- panel ---------------------------------------------------------------
   const ui = {};
   const renderPresets = () => {
@@ -2631,30 +2777,6 @@
       ui.presetSel.appendChild(o);
     });
     if (presetNames().includes(cur)) ui.presetSel.value = cur;
-  };
-  const renderBookmarks = () => {
-    if (!ui.bmList) return;
-    const stars = starsFor();
-    const msgs = findMessages();
-    ui.bmList.innerHTML = '';
-    const keys = Object.keys(stars);
-    if (!keys.length) {
-      ui.bmList.innerHTML =
-        '<div style="opacity:.65">No bookmarks in this chat yet — ' +
-        'hover a message and click ★.</div>';
-      return;
-    }
-    keys.forEach(k => {
-      const row = document.createElement('div');
-      row.style.cssText = 'padding:2px 0;cursor:pointer';
-      row.textContent = '★ ' + (stars[k].label || stars[k].snippet || k);
-      row.addEventListener('click', () => {
-        const el = msgs.find(m => keyOf(m) === k);
-        if (el) jumpToEl(el);
-        else toast('that message is not loaded right now');
-      });
-      ui.bmList.appendChild(row);
-    });
   };
   const renderSessions = () => {
     if (!ui.sessList) return;
@@ -2711,9 +2833,12 @@
         '<button data-muse-ui="close" style="background:none;border:none;' +
         'color:#eee;font-size:16px;cursor:pointer">✕</button></div>' +
       '<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button data-muse-ui="jump">Jump to last ✔</button>' +
-        '<button data-muse-ui="collapse">Collapse above last ✔</button>' +
+        '<button data-muse-ui="resume">↩ Jump to last unread</button>' +
+        '<button data-muse-ui="bottom">⬇ Jump to bottom</button>' +
+        '<button data-muse-ui="review">🔍 Review missed</button>' +
       '</div>' +
+      '<div data-muse-ui="dwell-status" style="opacity:.75;' +
+        'font-size:12px;margin:2px 0 6px"></div>' +
       '<div style="margin:8px 0"><b>Search this chat</b> ' +
         '<span style="opacity:.6">(loaded messages only)</span><br>' +
         '<input data-muse-ui="search" type="text" placeholder="Find text…" ' +
@@ -2723,10 +2848,6 @@
         ' <button data-muse-ui="prev">↑ Prev</button>' +
         ' <button data-muse-ui="next">↓ Next</button>' +
         ' <span data-muse-ui="search-count"></span></div>' +
-      '<div style="margin:8px 0"><b>Bookmarks</b>' +
-        '<div data-muse-ui="bm-list"></div>' +
-        '<button data-muse-ui="bm-clear" style="margin-top:4px">' +
-          'Clear ALL bookmarks + marks (every chat)</button></div>' +
       '<div style="margin:8px 0"><b>Presets</b><br>' +
         '<select data-muse-ui="preset-sel" style="width:55%;margin-top:4px;' +
           'background:#111;color:#eee;border:1px solid #555;' +
@@ -2752,21 +2873,24 @@
         '<div data-muse-ui="aa-count" style="margin-top:2px"></div>' +
         '<div data-muse-ui="aa-log" style="opacity:.7;font-size:12px">' +
           '</div></div>' +
-      '<div style="margin:8px 0"><b>Auto-mark read</b> ' +
+      '<div style="margin:8px 0"><b>Reading heat</b> ' +
         '<label style="opacity:.85"><input type="checkbox" ' +
-          'data-muse-ui="am-toggle"> on</label>' +
-        '<div style="opacity:.7;font-size:12px">A message held on ' +
-          'screen for 5 seconds while you are scrolled up is ' +
-          'marked \u2714 read automatically.</div></div>' +
+          'data-muse-ui="heat-toggle"> on</label>' +
+        '<div style="opacity:.7;font-size:12px">Each message ' +
+          'accrues dwell only while this window is on screen ' +
+          'and focused; its edge bar warms as dwell nears the ' +
+          'read time for its length. Solid orange = read. ' +
+          'Messages from before dwell tracking count as unread ' +
+          'until dwelled — Review missed (above) sweeps ' +
+          'them.</div></div>' +
       '<div style="margin:8px 0;display:flex;gap:6px">' +
         '<button data-muse-ui="export">Export</button>' +
         '<button data-muse-ui="import">Import</button></div>';
     document.body.appendChild(panel);
     ui.panel = panel;
     ui.presetSel = panel.querySelector('[data-muse-ui="preset-sel"]');
-    ui.bmList = panel.querySelector('[data-muse-ui="bm-list"]');
     ui.sessList = panel.querySelector('[data-muse-ui="sess-list"]');
-    collapseBtn = panel.querySelector('[data-muse-ui="collapse"]');
+    ui.dwellStatus = panel.querySelector('[data-muse-ui="dwell-status"]');
     ui.aaCount = panel.querySelector('[data-muse-ui="aa-count"]');
     ui.aaLog = panel.querySelector('[data-muse-ui="aa-log"]');
 
@@ -2778,16 +2902,19 @@
         renderPresets();
         renderSessions();
         renderAa();
-        renderAmToggle();
+        renderDwellPanel();
         const tgl = panel.querySelector('[data-muse-ui="show-arch"]');
         if (tgl) tgl.checked = !!store.showArchived;
       }
     });
     panel.querySelector('[data-muse-ui="close"]')
       .addEventListener('click', () => { panel.style.display = 'none'; });
-    panel.querySelector('[data-muse-ui="jump"]')
-      .addEventListener('click', jumpToLastMarked);
-    collapseBtn.addEventListener('click', collapseAbove);
+    panel.querySelector('[data-muse-ui="resume"]')
+      .addEventListener('click', () => resumeToFirstUnread());
+    panel.querySelector('[data-muse-ui="bottom"]')
+      .addEventListener('click', () => jumpToBottom());
+    panel.querySelector('[data-muse-ui="review"]')
+      .addEventListener('click', () => startReviewPass());
     const searchInput = panel.querySelector('[data-muse-ui="search"]');
     let searchTimer = 0;
     searchInput.addEventListener('input', () => {
@@ -2833,18 +2960,15 @@
         renderAa();
         toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
       });
-    panel.querySelector('[data-muse-ui="am-toggle"]')
+    panel.querySelector('[data-muse-ui="heat-toggle"]')
       .addEventListener('change', e => {
-        setAutoMarkRead(e.target.checked);
-        toast('auto-mark read: ' +
-          (store.autoMarkRead ? 'ON' : 'OFF'));
+        setHeat(e.target.checked);
+        toast('reading heat bars: ' + (store.heat ? 'ON' : 'OFF'));
       });
     panel.querySelector('[data-muse-ui="export"]')
       .addEventListener('click', doExport);
     panel.querySelector('[data-muse-ui="import"]')
       .addEventListener('click', doImport);
-    panel.querySelector('[data-muse-ui="bm-clear"]')
-      .addEventListener('click', clearAllBookmarksAndMarks);
   };
 
   // ---- auto-approve (v3.4) ---------------------------------------------
@@ -3143,27 +3267,23 @@
     setTimeout(() => clearInterval(iv), 15000);
   }
 
-  // ---- refresh + conversation tracking -----------------------------------
-  // v3.9: sweep tool bars stranded outside the conversation. Builds
-  // through v3.8 could inject bars into the chat-list sidebar (see
-  // scrollerEl), and injected DOM survives in the page until the app
-  // re-renders it — so on every refresh, any bar whose host is not a
-  // current message and not inside the conversation scroller is
-  // removed, along with the classes/key the old build stamped on it.
-  // The "inside the scroller" keep is deliberate: findMessages can
-  // momentarily miss a real message mid-render, but the sidebar is
-  // never inside the scroller, so a stray there is always removed.
-  const sweepStrayTools = msgs => {
-    const s = scrollerEl();
+  // v3.31: sweep DOM the legacy apparatus injected (on pages
+  // where the old build already ran this session): tool bars,
+  // dividers and collapse bars are removed and the legacy
+  // classes stripped. Message elements themselves are the
+  // app's — only our own additions are removed. Stray heat bars
+  // (host no longer a current message) go too.
+  const sweepLegacy = msgs => {
+    document.querySelectorAll('[data-muse-ui="tools"],' +
+      '[data-muse-ui="divider"],[data-muse-ui="collapse-bar"]')
+      .forEach(el => el.remove());
+    document.querySelectorAll('.muse-done,.muse-dim,.muse-starred')
+      .forEach(el => el.classList.remove('muse-done', 'muse-dim',
+                                         'muse-starred'));
     const keep = new Set(msgs);
-    document.querySelectorAll('[data-muse-ui="tools"]').forEach(bar => {
+    document.querySelectorAll('[data-muse-ui="heat"]').forEach(bar => {
       const host = bar.parentElement;
-      if (!host) { bar.remove(); return; }
-      if (keep.has(host) || (s && s.contains(host))) return;
-      bar.remove();
-      host.classList.remove('muse-msg', 'muse-done', 'muse-starred',
-                            'muse-dim');
-      delete host.dataset.museKey;
+      if (!host || !keep.has(host)) bar.remove();
     });
   };
 
@@ -3171,14 +3291,10 @@
     const msgs = findMessages();
     msgs.forEach((el, i) => {
       if (!el.dataset.museKey) el.dataset.museKey = msgKey(el, i);
-      attachTools(el);
-      applyState(el);
+      el.classList.add('muse-msg');
     });
-    sweepStrayTools(msgs);
-    watchSeen(msgs);
-    syncAutoMark(msgs); // v3.25: auto-mark dwell membership
-    renderBookmarks();
-    updateCollapseBtn();
+    sweepLegacy(msgs);
+    dwellSync(msgs);
   };
 
   let currentConv = convKey();
@@ -3186,21 +3302,13 @@
     const ck = convKey();
     if (ck !== currentConv) {
       currentConv = ck;
-      dividerPlacedFor = null;
-      amTeardown(); // v3.25: dwell never leaks across chats
+      dwellOnConvChange(); // banks dwell, resets dwell-side state
       draftRestoredFor = null;
-      scrollRestoredFor = null;
-      userScrolled = false;
-      document.querySelectorAll('[data-muse-ui="divider"]')
-        .forEach(el => el.remove());
-      expandAbove();
     }
     refresh();
-    placeDivider();
     maybeRestoreDraft();
-    maybeRestoreScroll();
+    setTimeout(maybeAutoResume, 900);
   };
-
   let refreshTimer = 0;
   const scheduleRefresh = () => {
     clearTimeout(refreshTimer);
@@ -3232,21 +3340,16 @@
   setInterval(onConvMaybeChanged, 1500);
 
   if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('✔ Jump to last completed', jumpToLastMarked);
-    GM_registerMenuCommand('↩ Jump to last checked message', jumpToLastChecked);
+    GM_registerMenuCommand('↩ Jump to last unread', () => resumeToFirstUnread());
+    GM_registerMenuCommand('🔍 Review missed messages', () => startReviewPass());
     GM_registerMenuCommand('💾 Save preset from composer', savePreset);
-    GM_registerMenuCommand('📤 Export marks/presets/bookmarks', doExport);
-    GM_registerMenuCommand('📥 Import marks/presets/bookmarks', doImport);
-    GM_registerMenuCommand('🧹 Clear ALL bookmarks and marks', clearAllBookmarksAndMarks);
+    GM_registerMenuCommand('📤 Export presets/sessions/dwell', doExport);
+    GM_registerMenuCommand('📥 Import presets/sessions/dwell', doImport);
     GM_registerMenuCommand('🤖 Toggle auto-approve', () => {
       store.autoApprove = store.autoApprove === false;
       storeSave();
       renderAa();
       toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
-    });
-    GM_registerMenuCommand('Auto-mark read (5s dwell)', () => {
-      setAutoMarkRead(store.autoMarkRead === false);
-      toast('auto-mark read: ' + (store.autoMarkRead ? 'ON' : 'OFF'));
     });
   }
 
@@ -3990,7 +4093,7 @@
 // logic runs; 🛠 is the builder module's own button, adopted
 // (moved) into the strip with its click handler intact and its
 // label collapsed to the bare glyph; ↩ calls the toolbox's
-// jumpToLastChecked via window.__museLastChecked317.
+  // dwell resume / jump-to-bottom via window.__museDwell331 (v3.31).
 // v3.19 — route-robustness: a muse-route-change fast path
 // (see the route watch module) and a log-once note when the
 // dock fallback is active on a page, so the console explains
@@ -4081,13 +4184,21 @@
     }
     toast('📡 Broadcast panel not ready yet — try again in a moment.');
   };
-  const lastCheckedAction = () => {
-    const api = window.__museLastChecked317;
-    if (api && typeof api.jumpToLastChecked === 'function') {
-      api.jumpToLastChecked();
+  const resumeAction = () => {
+    const api = window.__museDwell331;
+    if (api && typeof api.resume === 'function') {
+      api.resume();
       return;
     }
-    toast('↩ Last-checked jump not ready yet — try again in a moment.');
+    toast('↩ Jump to last unread not ready yet — try again in a moment.');
+  };
+  const bottomAction = () => {
+    const api = window.__museDwell331;
+    if (api && typeof api.bottom === 'function') {
+      api.bottom();
+      return;
+    }
+    toast('⬇ Jump to bottom not ready yet — try again in a moment.');
   };
 
   // ---- neutralise the legacy header placers (as v3.17 did) ---------
@@ -4283,9 +4394,12 @@
     if (!strip.querySelector('#muse-v318-broadcast'))
       strip.appendChild(makeStripButton('muse-v318-broadcast',
         '📡', 'Broadcast', broadcastAction));
-    if (!strip.querySelector('#muse-v318-last-checked'))
-      strip.appendChild(makeStripButton('muse-v318-last-checked',
-        '↩', 'Last checked message', lastCheckedAction));
+    if (!strip.querySelector('#muse-v318-resume'))
+      strip.appendChild(makeStripButton('muse-v318-resume',
+        '↩', 'Jump to last unread message', resumeAction));
+    if (!strip.querySelector('#muse-v318-bottom'))
+      strip.appendChild(makeStripButton('muse-v318-bottom',
+        '⬇', 'Jump to bottom', bottomAction));
     // adopt the builder module's button (appendChild moves it; its
     // click handler survives), dressed icon-only
     const bb = document.querySelector('[data-muse-ui="builder-btn"]');
@@ -4293,12 +4407,14 @@
       dressBuilderForStrip(bb);
       if (bb.parentNode !== strip) strip.insertBefore(bb, strip.children[1] || null);
     }
-    // stable order: 📡, 🛠, ↩
+    // stable order: 📡, 🛠, ↩, ⬇
     const bc = strip.querySelector('#muse-v318-broadcast');
-    const lc = strip.querySelector('#muse-v318-last-checked');
+    const lc = strip.querySelector('#muse-v318-resume');
+    const bt = strip.querySelector('#muse-v318-bottom');
     const bbNow = strip.querySelector('[data-muse-ui="builder-btn"]');
     if (bc && bc !== strip.children[0]) strip.insertBefore(bc, strip.children[0]);
-    if (lc && lc !== strip.children[strip.children.length - 1]) strip.appendChild(lc);
+    if (bt && bt !== strip.children[strip.children.length - 1]) strip.appendChild(bt);
+    if (lc && bt && lc.nextElementSibling !== bt) strip.insertBefore(lc, bt);
     if (bbNow && bc && bbNow.previousElementSibling !== bc)
       strip.insertBefore(bbNow, lc || null);
     // size the strip's buttons off the mic's own footprint when the
@@ -4343,24 +4459,39 @@
       dressBuilderForDock(bb);
       dock.appendChild(bb);
     }
-    if (!dock.querySelector('#muse-v318-dock-last-checked')) {
+    if (!dock.querySelector('#muse-v318-dock-resume')) {
       const b = document.createElement('button');
-      b.id = 'muse-v318-dock-last-checked';
+      b.id = 'muse-v318-dock-resume';
       b.type = 'button';
-      b.textContent = '↩ Last checked';
-      b.title = 'Jump to the last checked (seen) message in this chat';
-      b.setAttribute('aria-label', 'Jump to last checked message');
+      b.textContent = '↩ Last unread';
+      b.title = 'Jump to the last unread message in this chat';
+      b.setAttribute('aria-label', 'Jump to last unread message');
       b.addEventListener('click', ev => {
         ev.preventDefault();
-        lastCheckedAction();
+        resumeAction();
+      });
+      dock.appendChild(b);
+    }
+    if (!dock.querySelector('#muse-v318-dock-bottom')) {
+      const b = document.createElement('button');
+      b.id = 'muse-v318-dock-bottom';
+      b.type = 'button';
+      b.textContent = '⬇ Bottom';
+      b.title = 'Jump to the bottom (newest message)';
+      b.setAttribute('aria-label', 'Jump to bottom');
+      b.addEventListener('click', ev => {
+        ev.preventDefault();
+        bottomAction();
       });
       dock.appendChild(b);
     }
     const bc = dock.querySelector('#muse-v318-dock-broadcast');
-    const lc = dock.querySelector('#muse-v318-dock-last-checked');
+    const lc = dock.querySelector('#muse-v318-dock-resume');
+    const bt = dock.querySelector('#muse-v318-dock-bottom');
     const bbNow = dock.querySelector('[data-muse-ui="builder-btn"]');
     if (bc && bc !== dock.children[0]) dock.insertBefore(bc, dock.children[0]);
-    if (lc && lc !== dock.children[dock.children.length - 1]) dock.appendChild(lc);
+    if (bt && bt !== dock.children[dock.children.length - 1]) dock.appendChild(bt);
+    if (lc && bt && lc.nextElementSibling !== bt) dock.insertBefore(lc, bt);
     if (bbNow && bc && bbNow.previousElementSibling !== bc)
       dock.insertBefore(bbNow, lc || null);
     return dock;
@@ -4422,8 +4553,8 @@
 
   // exposed for tests / console tinkering
   window.__museUI318 = { ensureUI, ensureStrip, ensureDock, findMic,
-                         broadcastAction, lastCheckedAction };
-  window.__museDock317 = { ensureDock, broadcastAction, lastCheckedAction };
+                         broadcastAction, resumeAction, bottomAction };
+  window.__museDock317 = { ensureDock, broadcastAction, resumeAction, bottomAction };
   window.__museUI319 = window.__museUI318;
     console.info('[muse] module mic strip (v3.19) ready');
   } catch (e) {
