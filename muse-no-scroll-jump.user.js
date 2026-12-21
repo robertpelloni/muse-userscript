@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.34
+// @version      3.35
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -1770,6 +1770,17 @@
     // and never intercepts a click.
     '.muse-heat{position:absolute;left:0;top:0;bottom:0;width:3px;' +
       'border-radius:2px;pointer-events:none}' +
+    // v3.35: the per-message mark button — small, top-right of the
+    // message (messages are .muse-msg{position:relative}), quiet
+    // until hovered. It is a child element marked data-muse-ui, so
+    // cleanText excludes its glyph from the identity hash.
+    '.muse-markbtn{position:absolute;top:4px;right:4px;width:20px;' +
+      'height:20px;padding:0;border:1px solid rgba(127,127,127,.45);' +
+      'border-radius:6px;background:rgba(127,127,127,.14);' +
+      'color:inherit;cursor:pointer;font-size:12px;line-height:1;' +
+      'display:flex;align-items:center;justify-content:center;' +
+      'opacity:.35;z-index:5}' +
+    '.muse-markbtn:hover{opacity:1;background:rgba(127,127,127,.30)}' +
     '.muse-flash{outline:2px solid #8ab4f8 !important;' +
       'background:rgba(138,180,248,.13)}' +
     '.muse-hit{outline:2px solid #e0af68 !important}';
@@ -2065,6 +2076,7 @@
     msgs.forEach(el => {
       if (!dwWatched.has(el)) { dwWatched.add(el); dwObserver.observe(el); }
       paintHeat(el, dw);
+      syncMarkBtn(el, dw);
     });
   };
 
@@ -2501,6 +2513,173 @@
   };
   document.addEventListener('click', clickMarkRead);
 
+  // ---- mark controls (v3.35) ---------------------------------------
+  // Robert (Dec 21, 2026): "userscript need mark all read to
+  // clicked" — then, refining the shape in the same minutes:
+  // "button on message, down to click default click", and finally
+  // "lets make it click mark just that double click mark down to".
+  // The shipped interaction:
+  //  - a small button on every message (top-right corner; ✓ on an
+  //    unread message, ↺ on a read one);
+  //  - SINGLE click toggles JUST that message — unread becomes
+  //    read, read becomes unread, nothing else changes;
+  //  - DOUBLE click applies the clicked message's toggle
+  //    direction DOWN TO it: the clicked message and every
+  //    message above it (top of the loaded conversation through
+  //    the clicked one, inclusive) take the same new state — if
+  //    the clicked message was unread the range is marked read,
+  //    if it was read the range is unmarked;
+  //  - the strip/dock ✓ button marks ALL loaded messages read
+  //    (markAllRead below, exposed via window.__museDwell331).
+  // A double click fires two click events before any dblclick
+  // event, so the single-click toggle waits out a short window
+  // (MARKBTN_DBL_MS); a second click on the same button inside
+  // the window cancels the pending single and runs the range
+  // instead — the message is never toggled twice by one gesture.
+  //
+  // The writes are the dwell store's own: marking raises dw[k] to
+  // the message's read threshold (the v3.32 click-mark write);
+  // unmarking deletes the dwell entry AND drops any in-flight
+  // dwell segment for the element, so an on-screen message starts
+  // re-accruing from zero rather than instantly re-banking a
+  // segment that straddled the unmark. Every action toasts its
+  // outcome, counts included; every failure toasts its reason —
+  // nothing here fails silently. No scroll API is touched by any
+  // of it, and the pin / arrival guard are not involved.
+  const MARKBTN_DBL_MS = 300;
+  const markOneRead = (el, dw) => {
+    const k = keyOf(el);
+    if (!k) return false;
+    const need = readThreshold(el);
+    if ((dw[k] || 0) >= need) return false;
+    dw[k] = need;
+    return true;
+  };
+  const markOneUnread = (el, dw) => {
+    const k = keyOf(el);
+    if (!k) return false;
+    if ((dw[k] || 0) < readThreshold(el)) return false;
+    delete dw[k];
+    dwSegments.delete(el);
+    return true;
+  };
+  // The per-message button: created once per message element,
+  // re-synced (glyph + title) from the dwell store on every
+  // dwellSync / checkpoint pass, so app re-renders and state
+  // changes are picked up without any observer of our own. The
+  // button is a <button data-muse-ui>, so the v3.32 content-click
+  // marker guards it out — clicking it never ALSO marks via the
+  // content path.
+  const syncMarkBtn = (el, dw) => {
+    if (!el.dataset || !el.dataset.museKey) return;
+    let b = el.querySelector(':scope > .muse-markbtn');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'muse-markbtn';
+      b.setAttribute('data-muse-ui', 'mark-btn');
+      b.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (el.__museMarkTimer) {
+          clearTimeout(el.__museMarkTimer);
+          el.__museMarkTimer = 0;
+          applyMarkRange(el);
+        } else {
+          el.__museMarkTimer = setTimeout(() => {
+            el.__museMarkTimer = 0;
+            applyMarkToggle(el);
+          }, MARKBTN_DBL_MS);
+        }
+      });
+      el.appendChild(b);
+    }
+    const read = isRead(el, dw);
+    const glyph = read ? '↺' : '✓';
+    if (b.textContent !== glyph) b.textContent = glyph;
+    const title = read
+      ? 'Read — click: unmark just this message · ' +
+        'double-click: unmark from the top down to here'
+      : 'Unread — click: mark just this message read · ' +
+        'double-click: mark from the top down to here';
+    if (b.title !== title) {
+      b.title = title;
+      b.setAttribute('aria-label', title);
+    }
+  };
+  const syncAllMarkBtns = () => {
+    const dw = dwellFor();
+    findMessages().forEach(el => syncMarkBtn(el, dw));
+  };
+  // After any mark mutation: repaint the touched messages, save,
+  // refresh the panel count, let the checkpoint recompute the
+  // resume key + ↩ pill, and re-sync every button's glyph.
+  const markSettle = (msgs, dw) => {
+    msgs.forEach(el => paintHeat(el, dw));
+    storeSave();
+    renderDwellPanel();
+    dwCheckpoint();
+    syncAllMarkBtns();
+  };
+  const markGuard = () => {
+    if (dwCk !== null && convKey() !== dwCk) {
+      toast('⚠ Mark controls: the conversation changed — try again.');
+      return false;
+    }
+    return true;
+  };
+  const applyMarkToggle = el => {
+    if (!markGuard()) return;
+    if (!el.dataset || !el.dataset.museKey) {
+      toast('⚠ Mark button: that message is not tracked — nothing changed.');
+      return;
+    }
+    const dw = dwellFor();
+    const was = isRead(el, dw);
+    const changed = was ? markOneUnread(el, dw) : markOneRead(el, dw);
+    if (!changed) {
+      toast('⚠ Mark button: that message has no stored key — nothing changed.');
+      return;
+    }
+    markSettle([el], dw);
+    toast(was ? '↺ 1 message marked unread' : '✓ 1 message marked read');
+  };
+  const applyMarkRange = el => {
+    if (!markGuard()) return;
+    const msgs = findMessages();
+    const idx = msgs.indexOf(el);
+    if (idx < 0) {
+      toast('⚠ Mark button: that message is not in the loaded list — ' +
+        'nothing changed.');
+      return;
+    }
+    const dw = dwellFor();
+    const unmarking = isRead(el, dw);
+    const range = msgs.slice(0, idx + 1);
+    let changed = 0;
+    range.forEach(m => {
+      if (unmarking ? markOneUnread(m, dw) : markOneRead(m, dw)) changed++;
+    });
+    markSettle(range, dw);
+    toast((unmarking ? '↺ ' : '✓ ') + changed + ' message' +
+      (changed === 1 ? '' : 's') +
+      (unmarking ? ' marked unread (top → here)'
+                 : ' marked read (top → here)'));
+  };
+  const markAllRead = () => {
+    if (!markGuard()) return { ok: false };
+    const msgs = findMessages();
+    if (!msgs.length) {
+      toast('⚠ Mark all read: no loaded messages found.');
+      return { ok: false };
+    }
+    const dw = dwellFor();
+    let marked = 0;
+    msgs.forEach(el => { if (markOneRead(el, dw)) marked++; });
+    markSettle(msgs, dw);
+    return { ok: true, marked, total: msgs.length };
+  };
+
   // ---- jump-to-last-unread pill, at the TOP (v3.33) ------------------
   // Robert (Dec 20): "dont autojump ever, just make it a user
   // action to jump to last unread at top." The ↩ action's primary
@@ -2545,6 +2724,7 @@
     let firstUnread = null;
     msgs.forEach(el => {
       paintHeat(el, dw);
+      syncMarkBtn(el, dw);
       if (!firstUnread && !isRead(el, dw)) firstUnread = el;
     });
     if (firstUnread) {
@@ -2582,7 +2762,8 @@
   window.__museDwell331 = {
     resume: () => resumeToFirstUnread(),
     bottom: () => jumpToBottom(),
-    review: () => startReviewPass()
+    review: () => startReviewPass(),
+    markAllRead: () => markAllRead() // v3.35: strip/dock ✓ button
   };
   // ---- composer helpers ------------------------------------------------
   const findComposer = () => {
@@ -4331,6 +4512,24 @@
     }
     toast('⬇ Jump to bottom not ready yet — try again in a moment.');
   };
+  // v3.35: Mark all read. The dwell block does the work and
+  // toasts its own failures; this wrapper reports the success
+  // counts, and toasts if the dwell API is not up yet — the
+  // control never fails silently.
+  const markAllAction = () => {
+    const api = window.__museDwell331;
+    if (api && typeof api.markAllRead === 'function') {
+      const r = api.markAllRead();
+      if (r && r.ok) {
+        toast(r.marked > 0
+          ? '✓ Marked ' + r.marked + ' of ' + r.total +
+            ' loaded messages read.'
+          : '✓ All ' + r.total + ' loaded messages were already read.');
+      }
+      return;
+    }
+    toast('✓ Mark all read not ready yet — try again in a moment.');
+  };
 
   // ---- neutralise the legacy header placers (as v3.17 did) ---------
   const parkHeaderPlacers = () => {
@@ -4525,6 +4724,9 @@
     if (!strip.querySelector('#muse-v318-broadcast'))
       strip.appendChild(makeStripButton('muse-v318-broadcast',
         '📡', 'Broadcast', broadcastAction));
+    if (!strip.querySelector('#muse-v318-markread'))
+      strip.appendChild(makeStripButton('muse-v318-markread',
+        '✓', 'Mark all loaded messages read', markAllAction));
     if (!strip.querySelector('#muse-v318-resume'))
       strip.appendChild(makeStripButton('muse-v318-resume',
         '↩', 'Jump to last unread message', resumeAction));
@@ -4538,8 +4740,9 @@
       dressBuilderForStrip(bb);
       if (bb.parentNode !== strip) strip.insertBefore(bb, strip.children[1] || null);
     }
-    // stable order: 📡, 🛠, ↩, ⬇
+    // stable order: 📡, 🛠, ✓, ↩, ⬇
     const bc = strip.querySelector('#muse-v318-broadcast');
+    const mr = strip.querySelector('#muse-v318-markread');
     const lc = strip.querySelector('#muse-v318-resume');
     const bt = strip.querySelector('#muse-v318-bottom');
     const bbNow = strip.querySelector('[data-muse-ui="builder-btn"]');
@@ -4548,6 +4751,7 @@
     if (lc && bt && lc.nextElementSibling !== bt) strip.insertBefore(lc, bt);
     if (bbNow && bc && bbNow.previousElementSibling !== bc)
       strip.insertBefore(bbNow, lc || null);
+    if (mr && lc && mr.nextElementSibling !== lc) strip.insertBefore(mr, lc);
     // size the strip's buttons off the mic's own footprint when the
     // page will tell us (host toolbars run ~28–36px)
     const r = mic.getBoundingClientRect && mic.getBoundingClientRect();
@@ -4590,6 +4794,19 @@
       dressBuilderForDock(bb);
       dock.appendChild(bb);
     }
+    if (!dock.querySelector('#muse-v318-dock-markread')) {
+      const b = document.createElement('button');
+      b.id = 'muse-v318-dock-markread';
+      b.type = 'button';
+      b.textContent = '✓ Mark all read';
+      b.title = 'Mark all loaded messages in this chat read';
+      b.setAttribute('aria-label', 'Mark all loaded messages read');
+      b.addEventListener('click', ev => {
+        ev.preventDefault();
+        markAllAction();
+      });
+      dock.appendChild(b);
+    }
     if (!dock.querySelector('#muse-v318-dock-resume')) {
       const b = document.createElement('button');
       b.id = 'muse-v318-dock-resume';
@@ -4617,6 +4834,7 @@
       dock.appendChild(b);
     }
     const bc = dock.querySelector('#muse-v318-dock-broadcast');
+    const mr = dock.querySelector('#muse-v318-dock-markread');
     const lc = dock.querySelector('#muse-v318-dock-resume');
     const bt = dock.querySelector('#muse-v318-dock-bottom');
     const bbNow = dock.querySelector('[data-muse-ui="builder-btn"]');
@@ -4625,6 +4843,7 @@
     if (lc && bt && lc.nextElementSibling !== bt) dock.insertBefore(lc, bt);
     if (bbNow && bc && bbNow.previousElementSibling !== bc)
       dock.insertBefore(bbNow, lc || null);
+    if (mr && lc && mr.nextElementSibling !== lc) dock.insertBefore(mr, lc);
     return dock;
   };
 
@@ -4684,8 +4903,9 @@
 
   // exposed for tests / console tinkering
   window.__museUI318 = { ensureUI, ensureStrip, ensureDock, findMic,
-                         broadcastAction, resumeAction, bottomAction };
-  window.__museDock317 = { ensureDock, broadcastAction, resumeAction, bottomAction };
+                         broadcastAction, resumeAction, bottomAction,
+                         markAllAction };
+  window.__museDock317 = { ensureDock, broadcastAction, resumeAction, bottomAction, markAllAction };
   window.__museUI319 = window.__museUI318;
     console.info('[muse] module mic strip (v3.19) ready');
   } catch (e) {
