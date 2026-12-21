@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.33
+// @version      3.34
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -112,6 +112,8 @@
   // v3.3: remember WHAT is at the top of the viewport, not just the raw
   // scrollTop — if the app re-renders or inserts content, the anchor
   // element's offset is the position the user is actually reading.
+  // v3.34: that is now a VISUALS-ONLY role (highlight + rail tick).
+  // The held scroll position is pin.top, exact — see restorePin.
   const captureAnchor = el => {
     try {
       let node = el;
@@ -133,28 +135,28 @@
     return null;
   };
 
+  // v3.34 (Robert, Dec 21): restores are the EXACT scrollTop, pixel
+  // for pixel — never element-relative. Through v3.33 restorePin's
+  // anchor branch recomputed the held position from the anchor
+  // MESSAGE's rect: the anchor is by construction the message at the
+  // top of the viewport, so the hold maintained that message's
+  // captured offset (offset ~0 = literally "top of that message"),
+  // and after an app re-render the re-found anchor (findAnchorByKey
+  // keeps the old offset on the replacement element) dragged the
+  // view back into alignment with the message — a snap to a message
+  // boundary from machinery that was supposed to hold still. The
+  // anchor now serves ONLY the visuals (highlight + rail tick); no
+  // scroll position is ever derived from an element again. Trade,
+  // stated plainly: if the app inserts content above the reading
+  // position mid-hold, the pin now keeps the pixel position, not the
+  // same text on screen — exact pixels are what Robert ruled.
   const restorePin = () => {
     if (!pin || !pin.el.isConnected) return;
-    if (pin.anchor && pin.anchor.el.isConnected) {
-      const sr = pin.el.getBoundingClientRect();
-      const r = pin.anchor.el.getBoundingClientRect();
-      const delta = r.top - sr.top - pin.anchor.offset;
-      if (delta !== 0) {
-        pin.el.scrollTop += delta;
-        pin.top = pin.el.scrollTop; // keep the fallback roughly current
-      }
-    } else if (pin.el.scrollTop !== pin.top) {
-      pin.el.scrollTop = pin.top;
-    }
+    if (pin.el.scrollTop !== pin.top) pin.el.scrollTop = pin.top;
   };
 
   const pinDisplaced = () => {
     if (!pin || !pin.el.isConnected) return false;
-    if (pin.anchor && pin.anchor.el.isConnected) {
-      const sr = pin.el.getBoundingClientRect();
-      const r = pin.anchor.el.getBoundingClientRect();
-      return Math.abs(r.top - sr.top - pin.anchor.offset) > 1;
-    }
     return pin.el.scrollTop !== pin.top;
   };
 
@@ -463,12 +465,9 @@
     if (!pin) return;
     const el = pin.el;
     if (!el || !el.isConnected) { unpin(); return; }
-    let target = pin.top;
-    if (pin.anchor && pin.anchor.el.isConnected) {
-      const sr = el.getBoundingClientRect();
-      const r = pin.anchor.el.getBoundingClientRect();
-      target = el.scrollTop + (r.top - sr.top - pin.anchor.offset);
-    }
+    // v3.34: the save point is the exact pinned scrollTop — never
+    // an anchor-element computation (see restorePin).
+    const target = pin.top;
     document.dispatchEvent(new WheelEvent('wheel'));
     unpin(); // no-op if the wheel listener already released it
     el.scrollTop = target;
@@ -1801,9 +1800,14 @@
       const delta = el.getBoundingClientRect().top -
                     s.getBoundingClientRect().top;
       s.scrollTop += delta - 8;
-    } else if (el.scrollIntoView) {
-      el.scrollIntoView({ block: 'start' });
     }
+    // v3.34: no scrollIntoView fallback. Through v3.33, when no
+    // scroller was found the jump fell back to
+    // el.scrollIntoView({block:'start'}) — a browser scroll aligned
+    // to the element's top edge. Robert's rule: the script never
+    // aligns the view to an element boundary. Without a scroller
+    // there is no pixel-exact target, so the jump does not scroll;
+    // the flash below still marks the message.
     el.classList.add('muse-flash');
     setTimeout(() => el.classList.remove('muse-flash'), 1600);
   };
