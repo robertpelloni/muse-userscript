@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.32
+// @version      3.33
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32).
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -279,9 +279,27 @@
     try { syncPinHighlight(); updatePinRail(); }
     catch (e) { /* visuals only */ }
   };
+  // v3.33: the deferred check is now a WATCH, re-checking every
+  // 350 ms for ~2.6 s after the arrival batch. Through v3.32 the
+  // single +350 ms check missed the app autoscroll of a single
+  // short incoming message that landed later than the check and
+  // produced no second mutation to re-trigger the guard — the app
+  // dragged him to the bottom and nothing ever restored him
+  // (Robert, Dec 20: "it just jumped to the bottom on its own and
+  // lost my place"). Position tracking stays frozen for the whole
+  // watch, so the app's own scroll can't be recorded as his new
+  // position mid-watch. Any move of HIS cancels the watch: wheel,
+  // touch, scrollbar press and navigation keys all clear lastRead,
+  // and every tick re-tests it. What the watch does when it fires
+  // is not a jump: it restores the exact position he was already
+  // reading at, undoing the app's displacement.
+  let arrivalWatchUntil = 0;
   const scheduleArrivalCheck = () => {
+    arrivalWatchUntil = Date.now() + 2600;
+    arrivalGuardUntil = Math.max(arrivalGuardUntil,
+                                 Date.now() + 2600);
     if (arrivalCheckTimer) return;
-    arrivalCheckTimer = setTimeout(() => {
+    const tick = () => {
       arrivalCheckTimer = 0;
       if (pin || !lastRead) return;
       if (!enabled || Date.now() < suppressUntil) return;
@@ -290,8 +308,12 @@
           lastRead.el.scrollTop > lastRead.top + 40) {
         armPinFromLastRead();
         if (pin) restorePin();
+        return;
       }
-    }, 350);
+      if (Date.now() < arrivalWatchUntil)
+        arrivalCheckTimer = setTimeout(tick, 350);
+    };
+    arrivalCheckTimer = setTimeout(tick, 350);
   };
 
   // ---- save-point visualization (v3.5) --------------------------------
@@ -472,18 +494,26 @@
   // displacement as activity that extended the hold (up to the
   // 120 s cap): "very hard to pgdn pgup". A key scroll is
   // unambiguous deliberate intent — no momentum grace applies to
-  // keys. Keys typed into the composer or any editable field are
-  // text input, not scroll gestures, and never release.
+  // keys.
+  // v3.33 (Robert, Dec 20, live-testing v3.32): the v3.31 handler
+  // exempted keys whose target sat inside an editable field — and
+  // in this app keyboard focus normally LIVES in the composer, so
+  // the exemption swallowed nearly every real PgUp/PgDn: the pin
+  // never released and ate the scroll ("pgup/pgdn not do
+  // anything"). The exemption is GONE. Robert's rule is absolute:
+  // a navigation key is never prevented, intercepted, or
+  // counteracted — when a feature conflicts with one, the feature
+  // loses. This handler only ever RELEASES things (the pin, and
+  // the arrival guard's remembered position); it never calls
+  // preventDefault or stopPropagation, and releasing early on a
+  // caret key is harmless: the pin exists to fight the app's
+  // scrolls, not his keys.
   const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End', ' ',
     'Spacebar', 'ArrowUp', 'ArrowDown'];
   document.addEventListener('keydown', e => {
-    if (!pin) return;
     if (SCROLL_KEYS.indexOf(e.key) === -1) return;
-    const t = e.target;
-    if (t && t.closest && t.closest(
-      '[contenteditable], textarea, input, select, [data-muse-ui]'))
-      return;
-    unpin();
+    lastRead = null; // a keyboard scroll is a user move, like wheel
+    if (pin) unpin();
   }, true);
   // The chat's own "jump to bottom" control is an explicit user intent to
   // go to the bottom. v2.1 armed/refreshed the pin on ANY button click, so
@@ -722,6 +752,13 @@
       if (gestureReleasesPin()) unpin();
     }, { capture: true, passive: true }));
   document.addEventListener('mousedown', e => {
+    // v3.33: a press on the scroller (scrollbar drag, or the press
+    // that starts a selection) is a user move — the arrival guard
+    // must not restore over it, so its remembered position clears
+    // here just as it does for wheel / touchmove / navigation keys.
+    const el = scroller();
+    if (el && e.target && (e.target === el || el.contains(e.target)))
+      lastRead = null;
     if (pin && e.target === pin.el && gestureReleasesPin()) unpin(); // scrollbar drag
   }, true);
 
@@ -2095,14 +2132,19 @@
   };
 
   // ---- resume --------------------------------------------------------------
+  // v3.33 (Robert, Dec 20): "dont autojump ever, just make it a
+  // user action to jump to last unread at top." The v3.31/v3.32
+  // one-time auto-resume is ABOLISHED — not merely disarmed. Its
+  // guards could re-arm: resumeAttemptedFor and userInteracted
+  // were both reset by the conversation-change path, so switching
+  // chats and coming back re-armed it, and ~900 ms later the view
+  // jumped back to the first unread message on its own ("jumps
+  // back to last unread or something"). There is now NO automatic
+  // scroll in this module under any circumstances — not on load,
+  // not on arrival, not on a timer or an observer. resumeToFirst-
+  // Unread below is a user action, reachable only from the ↩
+  // controls (top pill, strip, dock, panel, menu).
   let resumeBusy = false;
-  let resumeAttemptedFor = null;
-  let userInteracted = false;
-  ['wheel', 'touchmove', 'mousedown'].forEach(ev =>
-    document.addEventListener(ev, () => { userInteracted = true; },
-      { capture: true, passive: true }));
-  document.addEventListener('keydown', () => { userInteracted = true; },
-    { capture: true, passive: true });
 
   const resumeToFirstUnread = async () => {
     if (resumeBusy) { // second invocation stops the load hunt
@@ -2134,23 +2176,6 @@
                firstUnreadEl(msgs, dw);
     if (el) { jumpToEl(el); toast('resumed — your first unread message'); }
     else toast('loaded everything above — no unread message found');
-  };
-  // Auto-resume, once per conversation per page load, and only
-  // while Robert has not touched anything yet: if he is already
-  // interacting, the Resume chip/button is one tap away instead.
-  // Auto-scroll only ever targets an already-rendered message —
-  // auto-LOADING a whole history on page load would be a rude
-  // surprise; the load hunt is always one explicit tap.
-  const maybeAutoResume = () => {
-    const ck = convKey();
-    if (resumeAttemptedFor === ck || userInteracted) return;
-    const msgs = findMessages();
-    if (!msgs.length) return; // not rendered yet: retried next cycle
-    resumeAttemptedFor = ck;
-    const target = firstUnreadEl(msgs, dwellFor());
-    if (!target) return;
-    if (dwOnScreen.has(target)) return; // already looking at it
-    jumpToEl(target);
   };
   // Jump to bottom — the second of the two controls Robert asked
   // v3.31's surface to be (Dec 20: "basically just want jump to
@@ -2364,6 +2389,7 @@
   };
   const reviewShowCurrent = () => {
     if (!reviewState) return;
+    reviewDoneSig = ''; // a fresh head message earns a fresh chip note
     const msgs = findMessages();
     const dw = dwellFor();
     while (reviewState.keys.length) {
@@ -2392,14 +2418,30 @@
     reviewState.keys.shift(); // past the current one, read or not
     reviewShowCurrent();
   };
+  let reviewDoneSig = '';
   const reviewHousekeeping = () => {
     if (!reviewState || !reviewState.keys.length) return;
     const head = findByKeyWithHash(findMessages(),
                                    reviewState.keys[0]);
-    // Auto-advance only when he actually finished the head message
-    // while looking at it (it is on screen and crossed threshold).
+    // v3.33: NO auto-advance. Through v3.32 this called
+    // reviewShowCurrent() — a jump — the moment the head message
+    // crossed its read threshold on screen: a checkpoint-timer
+    // scroll with no tap, under the old auto-scroll regime Robert
+    // has now abolished ("dont autojump ever"). Housekeeping only
+    // updates the chip to say the message is read; the walk moves
+    // when he taps Next.
     if (head && dwOnScreen.has(head) &&
-        isRead(head, dwellFor())) reviewShowCurrent();
+        isRead(head, dwellFor())) {
+      if (reviewDoneSig === reviewState.keys[0]) return;
+      reviewDoneSig = reviewState.keys[0];
+      const dw = dwellFor();
+      const remaining = reviewState.keys.filter(k => {
+        const e = findByKeyWithHash(findMessages(), k);
+        return e && !isRead(e, dw);
+      }).length;
+      renderReviewChip('Missed ' + remaining + ' of ' +
+        reviewState.total + ' — ✓ read it, tap Next', 'walk');
+    }
   };
 
   // ---- click to mark read (v3.32) ----------------------------------
@@ -2455,6 +2497,36 @@
   };
   document.addEventListener('click', clickMarkRead);
 
+  // ---- jump-to-last-unread pill, at the TOP (v3.33) ------------------
+  // Robert (Dec 20): "dont autojump ever, just make it a user
+  // action to jump to last unread at top." The ↩ action's primary
+  // control is this small pill fixed at the top of the chat view.
+  // It is shown only when there is somewhere to jump TO — a
+  // rendered unread message, or a saved resume key the tap's load
+  // hunt can fetch — and hidden during a Review walk (the review
+  // chip owns the screen then). It never scrolls by itself: it is
+  // a button, and resumeToFirstUnread runs only from its click.
+  // The strip / dock / panel / menu ↩ controls remain the same
+  // tap-only action in their places.
+  const renderTopResume = hasTarget => {
+    let b = document.querySelector('[data-muse-ui="top-resume"]');
+    if (!hasTarget) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      if (!document.body) return; // next checkpoint retries
+      b = document.createElement('button');
+      b.setAttribute('data-muse-ui', 'top-resume');
+      b.textContent = '↩ Jump to last unread';
+      b.style.cssText = 'position:fixed;top:8px;left:50%;' +
+        'transform:translateX(-50%);z-index:99998;' +
+        'background:#222;color:#fff;border:1px solid #555;' +
+        'border-radius:999px;padding:4px 12px;cursor:pointer;' +
+        'font:12px sans-serif;opacity:.94';
+      b.addEventListener('click', () => resumeToFirstUnread());
+      document.body.appendChild(b);
+    }
+    b.style.display = 'block';
+  };
+
   // ---- checkpoint + conversation transitions ------------------------------
   const dwCheckpoint = () => {
     if (dwGate) { dwBank(); dwOpenSegments(); }
@@ -2477,6 +2549,8 @@
     } else if (msgs.length) {
       delete store.dwellResume[ck];
     }
+    renderTopResume(
+      (!!firstUnread || !!store.dwellResume[ck]) && !reviewState);
     storeSave();
     skipHousekeeping(msgs, dw);
     reviewHousekeeping();
@@ -2498,8 +2572,7 @@
     renderSkipChip();
     vpPrev = null;
     vpArmed = false;
-    resumeAttemptedFor = null;
-    userInteracted = false;
+    renderTopResume(false); // v3.33: hidden until the next checkpoint
     dwNavSuppressUntil = Date.now() + 2500;
   };
   window.__museDwell331 = {
@@ -3360,7 +3433,8 @@
     }
     refresh();
     maybeRestoreDraft();
-    setTimeout(maybeAutoResume, 900);
+    // v3.33: no setTimeout(maybeAutoResume, 900) here any more —
+    // the auto-resume is abolished; nothing in this cycle scrolls.
   };
   let refreshTimer = 0;
   const scheduleRefresh = () => {
