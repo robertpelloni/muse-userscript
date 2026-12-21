@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.38
+// @version      3.39
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut..
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -127,6 +127,24 @@
   // instead of the input dying between a suppressed default and
   // a no-op move. The script never eats an input it does not
   // successfully act on.
+  //
+  // v3.39 AMENDMENT (Dec 21, Robert’s live test of v3.38:
+  // "i cannot pgup while focused in text box ... focus should
+  // always be there ... should not have to click off box to
+  // pgup/down or wheel scroll"): THE COMPOSER IS PART OF THE
+  // CONVERSATION for rule 1. PageUp/PageDown pressed while
+  // the chat composer holds focus, and wheel events over the
+  // composer, route to the conversation scroller through the
+  // same plan-first discipline — a real move is captured
+  // and applied by the calc; at the boundary the event passes
+  // through untouched and the composer keeps its native
+  // behavior. Modified page keys (Ctrl/Meta chords, Shift
+  // selection in the editable) are never intercepted. This
+  // module still never moves FOCUS: the composer-focus
+  // module at the end of the file owns focus, and scrolling
+  // from the keyboard changes nothing about it — he
+  // never has to click off the box, and never has to click
+  // into it either.
   //
   // HONEST LIMITS: (a) a native scroll that lands within
   // USER_GRACE_MS after a genuine user gesture in the chat is
@@ -357,6 +375,12 @@
     const ed = target.closest(
       'input, textarea, select, [contenteditable]');
     if (ed) {
+      // v3.39: the chat composer is the exception — its
+      // page keys belong to the conversation (see the model
+      // amendment). Any OTHER editable keeps its keys.
+      const ce = composerEl();
+      if (ce && (ed === ce || ce.contains(ed) || ed.contains(ce)))
+        return false;
       const cs = convScroller();
       if (!cs || !cs.contains(ed)) return true;
       return elScrollable(ed);
@@ -383,7 +407,16 @@
   window.addEventListener('wheel', e => {
     if (!enabled || !e.isTrusted || e.ctrlKey) return;
     if (!e.deltaY) return; // horizontal-only: not ours to move
-    const t = resolveTarget(e.target);
+    // v3.39 (Robert): wheel over the composer scrolls the
+    // conversation — he should not have to click off the
+    // box to scroll. The composer region resolves to the
+    // conversation here; the plan-first rule below still
+    // governs, so at the boundary the event passes through
+    // untouched and the composer keeps its native wheel.
+    const ce = composerEl();
+    const t = (ce && e.target && e.target.nodeType === 1 &&
+               (e.target === ce || ce.contains(e.target)))
+      ? null : resolveTarget(e.target);
     if (t === PASS) return;
     const cs = convScroller();
     if (!cs) return;
@@ -410,6 +443,10 @@
     }
     if (!enabled || !e.isTrusted) return;
     if (e.key === 'PageDown' || e.key === 'PageUp') {
+      // v3.39: modified page keys are the user's own chords
+      // — Ctrl/Meta (browser chords), Shift (selection
+      // in an editable) — and are never intercepted.
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (keyContextPasses(e.target)) return;
       const cs = convScroller();
       if (!cs) return;
@@ -638,9 +675,9 @@
                     lastUserAt, dragScroll,
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.38) ready');
+    console.info('[muse] module scroll control (v3.39) ready');
   } catch (e) {
-    console.error('[muse] module scroll control (v3.37) init failed:', e);
+    console.error('[muse] module scroll control (v3.39) init failed:', e);
   }
 })();
 
@@ -1160,28 +1197,33 @@
       'background:#222;color:#fff;padding:8px 14px;border-radius:8px;' +
       'font:13px sans-serif;border:1px solid #555;cursor:pointer;opacity:.94';
     document.body.appendChild(btn);
+    // v3.39: built hidden — the mic strip's 📣 button is
+    // the launcher now (window.__museBroadcast30 below, with
+    // this button kept as the click fallback other modules use).
+    btn.style.display = 'none';
 
     const panel = document.createElement('div');
     panel.setAttribute('data-muse-bc-ui', '1'); // v3.36: the panel prints the token itself — never let the sighting scan count it
+    panel.id = 'muse-bc-panel'; // v3.39: the toolbox's presets/sessions sections anchor here
     panel.style.cssText = 'position:fixed;bottom:60px;left:16px;z-index:99999;' +
-      'width:340px;max-height:78vh;overflow:auto;background:#1c1c1e;color:#eee;' +
-      'border:1px solid #555;border-radius:10px;padding:12px;' +
+      'width:340px;max-height:78vh;overflow:auto;background:#ffffff;color:#111;' +
+      'border:1px solid #c9c9c9;border-radius:10px;padding:12px;' +
       'font:13px sans-serif;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)';
     panel.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center">' +
         '<b>Broadcast to side chats</b>' +
-        '<button id="bcClose" style="background:none;border:none;color:#eee;' +
+        '<button id="bcClose" style="background:none;border:none;color:#111;' +
           'font-size:16px;cursor:pointer">✕</button></div>' +
       '<textarea id="bcText" rows="4" placeholder="Message to send…" ' +
-        'style="width:100%;box-sizing:border-box;margin:8px 0;background:#111;' +
-        'color:#eee;border:1px solid #555;border-radius:6px;padding:6px"></textarea>' +
+        'style="width:100%;box-sizing:border-box;margin:8px 0;background:#fff;' +
+        'color:#111;border:1px solid #c9c9c9;border-radius:6px;padding:6px"></textarea>' +
       '<div style="margin:4px 0"><a href="#" id="bcAll" style="color:#8ab4f8">all</a>' +
         ' · <a href="#" id="bcNone" style="color:#8ab4f8">none</a>' +
         ' · <a href="#" id="bcEdit" style="color:#8ab4f8">edit list</a></div>' +
       '<div id="bcList"></div>' +
       '<div id="bcEditBox" style="display:none">' +
         '<textarea id="bcEditText" rows="8" style="width:100%;box-sizing:border-box;' +
-          'background:#111;color:#eee;border:1px solid #555;border-radius:6px"></textarea>' +
+          'background:#fff;color:#111;border:1px solid #c9c9c9;border-radius:6px"></textarea>' +
         '<button id="bcEditSave" style="margin:4px 0">Save list</button>' +
         '<div style="opacity:.7">One per line: Name | chat-id</div></div>' +
       '<div id="bcStatus" style="margin:8px 0;opacity:.85"></div>' +
@@ -1258,6 +1300,10 @@
     const disarm = () => { armed = false; ui.sendBtn.textContent = 'Send'; };
     ui.disarm = disarm;
 
+    // v3.39: the mic strip's 📣 button toggles the panel
+    // through this API (the floating button above is built
+    // hidden now); the toggle runs the same listener below.
+    window.__museBroadcast30 = { toggle: () => btn.click(), panel };
     btn.addEventListener('click', () => {
       const open = panel.style.display !== 'none';
       panel.style.display = open ? 'none' : 'block';
@@ -2680,15 +2726,33 @@
   // The strip / dock / panel / menu ↩ controls remain the same
   // tap-only action in their places.
   const renderTopResume = hasTarget => {
-    // v3.37: the ↩ pill is FOLDED AWAY. Robert: "combine all
-    // controls into one icon" — the jump-to-last-unread
-    // action lives in the one 🧰 icon's panel (and the
-    // Tampermonkey menu) now, so the floating pill is never
-    // shown; a pill an older build left in the DOM this
-    // session is removed here. The dwell checkpoint keeps
-    // calling this with the same signature.
-    const b = document.querySelector('[data-muse-ui="top-resume"]');
-    if (b) b.remove();
+    // v3.39: the pill is BACK (Robert: integrate the controls
+    // into the interface, in their most appropriate place —
+    // the jump to last unread belongs at the top of the chat,
+    // where his Dec 20 ask put it: "just make it a user action
+    // to jump to last unread at top"). The v3.37 fold is
+    // reversed; the dress is the family's light chip now, to
+    // sit quietly on the app's own surface. Shown only when
+    // there is somewhere to jump TO, hidden during a Review
+    // walk, and it never scrolls by itself: resume runs only
+    // from its click.
+    let b = document.querySelector('[data-muse-ui="top-resume"]');
+    if (!hasTarget) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      if (!document.body) return; // next checkpoint retries
+      b = document.createElement('button');
+      b.setAttribute('data-muse-ui', 'top-resume');
+      b.textContent = '↩ Jump to last unread';
+      b.style.cssText = 'position:fixed;top:8px;left:50%;' +
+        'transform:translateX(-50%);z-index:99998;' +
+        'background:#ffffff;color:#111;border:1px solid #c9c9c9;' +
+        'border-radius:999px;padding:4px 12px;cursor:pointer;' +
+        'font:12px system-ui,sans-serif;opacity:.97;' +
+        'box-shadow:0 4px 16px rgba(0,0,0,.18)';
+      b.addEventListener('click', () => resumeToFirstUnread());
+      document.body.appendChild(b);
+    }
+    b.style.display = 'block';
   };
 
   // ---- checkpoint + conversation transitions ------------------------------
@@ -3102,48 +3166,297 @@
     });
   };
 
-  const buildPanel = () => {
-    const btn = document.createElement('button');
-    btn.setAttribute('data-muse-ui', 'tools-btn');
-    btn.textContent = '🧰 Tools';
-    btn.style.cssText = 'position:fixed;bottom:16px;right:16px;' +
-      'z-index:99998;background:#222;color:#fff;padding:8px 14px;' +
-      'border-radius:8px;font:13px sans-serif;border:1px solid #555;' +
-      'cursor:pointer;opacity:.94';
-    document.body.appendChild(btn);
+  // ---- native surfaces (v3.39) --------------------------------------
+  // Robert (Dec 21, 2026): "integrate the tools into the
+  // interface normally in the most appropriate place for each
+  // control or option, try to make it blend in." The floating
+  // 🧰 Tools button and its catch-all panel are GONE. What the
+  // panel held now lives where it operates:
+  //   * Search this chat — a 🔎 button in the chat header
+  //     (before Invite, fallback Call — the header's own right
+  //     side) toggling a find bar seated in-flow directly above
+  //     the conversation scroller, like a browser find bar.
+  //   * Presets + the side-chat sessions checklist — sections
+  //     inside the 📣 Broadcast panel, the surface that sends
+  //     to those chats (the preset Load still targets the
+  //     composer, as it always did).
+  //   * Reading heat, auto-approve (+ count/log), the dwell
+  //     status, scroll control and Export/Import — a "Muse
+  //     script" section at the foot of the sidebar, under the
+  //     chat list, in the sidebar's own typography. On pages
+  //     with no sidebar the section is simply absent (the
+  //     Tampermonkey menu carries the same toggles).
+  // Every builder is idempotent, re-run by the keep-alive:
+  // it seats only its own missing piece, never duplicates,
+  // and fails silent-and-absent when its anchor is not on the
+  // page. ui.panel now points at the settings section, so
+  // renderDwellPanel / renderAa keep working unchanged.
+  const labelOf339 = el => {
+    const a = (el.getAttribute &&
+      (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+    const t = (el.textContent || '').trim();
+    return (a || t).trim();
+  };
+  // A header button by label, restricted to the top band of the
+  // viewport so in-chat controls can never match (the v3.12
+  // pattern, which Robert's real header — Call / Invite —
+  // proved out).
+  const findHeaderBtn339 = re => {
+    const btns = document.querySelectorAll('button, a, [role="button"]');
+    for (const b of btns) {
+      if (b.closest('[data-muse-ui],[data-muse-bc-ui]')) continue;
+      const lab = labelOf339(b);
+      if (!lab || lab.length > 40) continue;
+      if (!re.test(lab)) continue;
+      const r = b.getBoundingClientRect();
+      if (r.top < 0 || r.top > 120 || r.height === 0) continue;
+      return b;
+    }
+    return null;
+  };
+  const scrollableAncestor = (el, maxDepth) => {
+    let node = el;
+    for (let d = 0; d < (maxDepth || 10) && node; d++) {
+      node = node.parentElement;
+      if (!node) break;
+      let oy = '';
+      try { oy = getComputedStyle(node).overflowY || ''; }
+      catch (e) { /* no style, no anchor */ }
+      if (/(auto|scroll)/.test(oy) &&
+          node.scrollHeight >= node.clientHeight) return node;
+    }
+    return null;
+  };
+  const findScrollerEl339 = () => {
+    const msgs = findMessages();
+    const from = msgs.length ? msgs[0] : findComposer();
+    if (!from) return null;
+    let node = from;
+    for (let d = 0; d < 12 && node; d++) {
+      node = node.parentElement;
+      if (!node) break;
+      let oy = '';
+      try { oy = getComputedStyle(node).overflowY || ''; }
+      catch (e) { /* keep walking */ }
+      if (/(auto|scroll)/.test(oy) &&
+          node.scrollHeight > node.clientHeight) return node;
+    }
+    return null;
+  };
+  const findSidebarEl339 = () => {
+    const link = [...document.querySelectorAll('a[href*="/chat/"]')]
+      .find(a => !a.closest('[data-muse-ui],[data-muse-bc-ui]'));
+    if (!link) return null;
+    return scrollableAncestor(link, 10);
+  };
 
-    const panel = document.createElement('div');
-    panel.setAttribute('data-muse-ui', 'panel');
-    panel.style.cssText = 'position:fixed;bottom:60px;right:16px;' +
-      'z-index:99999;width:340px;max-height:78vh;overflow:auto;' +
-      'background:#1c1c1e;color:#eee;border:1px solid #555;' +
-      'border-radius:10px;padding:12px;font:13px sans-serif;' +
-      'display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)';
-    panel.innerHTML =
-      '<div style="display:flex;justify-content:space-between;' +
-        'align-items:center"><b>Muse tools</b>' +
-        '<button data-muse-ui="close" style="background:none;border:none;' +
-        'color:#eee;font-size:16px;cursor:pointer">✕</button></div>' +
-      '<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button data-muse-ui="resume">↩ Jump to last unread</button>' +
-        '<button data-muse-ui="bottom">⬇ Jump to bottom</button>' +
-        '<button data-muse-ui="review">🔍 Review missed</button>' +
-      '</div>' +
+  // -- the find bar (search) -----------------------------------------
+  const buildFindBar = () => {
+    if (document.querySelector('[data-muse-ui="findbar"]'))
+      return false;
+    const scroller = findScrollerEl339();
+    if (!scroller || !scroller.parentNode) return false;
+    const bar = document.createElement('div');
+    bar.setAttribute('data-muse-ui', 'findbar');
+    bar.style.cssText = 'display:none;align-items:center;gap:6px;' +
+      'padding:6px 10px;background:#ffffff;color:#111;' +
+      'border-bottom:1px solid #ddd;' +
+      'font:13px system-ui,sans-serif';
+    bar.innerHTML =
+      '<span aria-hidden="true">🔎</span>' +
+      '<input data-muse-ui="search" type="text" ' +
+        'placeholder="Find in this chat…" ' +
+        'style="flex:1;box-sizing:border-box;background:#fff;' +
+        'color:#111;border:1px solid #c9c9c9;border-radius:6px;' +
+        'padding:5px 8px">' +
+      '<button data-muse-ui="prev">↑ Prev</button>' +
+      '<button data-muse-ui="next">↓ Next</button>' +
+      '<span data-muse-ui="search-count"></span>' +
+      '<button data-muse-ui="find-close" title="Close search" ' +
+        'style="background:none;border:none;color:#666;' +
+        'font-size:15px;cursor:pointer">✕</button>';
+    scroller.parentNode.insertBefore(bar, scroller);
+    const searchInput = bar.querySelector('[data-muse-ui="search"]');
+    let searchTimer = 0;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => runSearch(searchInput.value.trim()),
+        300);
+    });
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); stepSearch(1); }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        bar.style.display = 'none';
+      }
+    });
+    bar.querySelector('[data-muse-ui="prev"]')
+      .addEventListener('click', () => stepSearch(-1));
+    bar.querySelector('[data-muse-ui="next"]')
+      .addEventListener('click', () => stepSearch(1));
+    bar.querySelector('[data-muse-ui="find-close"]')
+      .addEventListener('click', () => { bar.style.display = 'none'; });
+    return true;
+  };
+  const toggleFindBar = () => {
+    let bar = document.querySelector('[data-muse-ui="findbar"]');
+    if (!bar) {
+      buildFindBar();
+      bar = document.querySelector('[data-muse-ui="findbar"]');
+    }
+    if (!bar) {
+      toast('🔎 Search is not available on this page');
+      return;
+    }
+    const open = bar.style.display !== 'none';
+    bar.style.display = open ? 'none' : 'flex';
+    if (!open) {
+      const inp = bar.querySelector('[data-muse-ui="search"]');
+      if (inp) { inp.focus(); if (inp.select) inp.select(); }
+    }
+  };
+  const placeSearchBtn = () => {
+    if (document.getElementById('muse-v339-search-btn')) return false;
+    const anchor = findHeaderBtn339(/invite/i) ||
+                   findHeaderBtn339(/^call$/i);
+    if (!anchor || !anchor.parentNode) return false;
+    const btn = document.createElement('button');
+    btn.id = 'muse-v339-search-btn';
+    btn.type = 'button';
+    btn.textContent = '🔎';
+    btn.title = 'Search this chat';
+    btn.setAttribute('aria-label', 'Search this chat');
+    if (anchor.className) btn.className = anchor.className;
+    btn.style.cssText += ';background:none;border:none;' +
+      'cursor:pointer;font-size:17px;line-height:1;padding:4px 6px';
+    btn.addEventListener('click', ev => {
+      ev.preventDefault();
+      toggleFindBar();
+    });
+    anchor.parentNode.insertBefore(btn, anchor);
+    return true;
+  };
+
+  // -- the sidebar settings section ------------------------------------
+  const renderScrollRow339 = () => {
+    if (!ui.panel) return;
+    const b = ui.panel.querySelector('[data-muse-ui="scroll-toggle"]');
+    if (!b) return;
+    const api = window.__museScroll337;
+    const on = api && typeof api.enabled === 'function'
+      ? api.enabled() : true;
+    b.textContent = '🧭 Scroll control: ' + (on ? 'on' : 'off');
+  };
+  const buildSettings = () => {
+    const existing = document.querySelector('[data-muse-ui="settings"]');
+    if (existing) {
+      if (ui.panel !== existing) {
+        ui.panel = existing;
+        ui.dwellStatus =
+          existing.querySelector('[data-muse-ui="dwell-status"]');
+        ui.aaCount = existing.querySelector('[data-muse-ui="aa-count"]');
+        ui.aaLog = existing.querySelector('[data-muse-ui="aa-log"]');
+      }
+      return false;
+    }
+    const list = findSidebarEl339();
+    if (!list) return false;
+    const section = document.createElement('div');
+    section.setAttribute('data-muse-ui', 'settings');
+    section.style.cssText = 'border-top:1px solid ' +
+      'rgba(127,127,127,.35);margin-top:8px;padding:10px 12px;' +
+      'font:13px system-ui,sans-serif;color:inherit';
+    section.innerHTML =
+      '<div style="font-weight:600;margin-bottom:4px">Muse script</div>' +
       '<div data-muse-ui="dwell-status" style="opacity:.75;' +
         'font-size:12px;margin:2px 0 6px"></div>' +
-      '<div style="margin:8px 0"><b>Search this chat</b> ' +
-        '<span style="opacity:.6">(loaded messages only)</span><br>' +
-        '<input data-muse-ui="search" type="text" placeholder="Find text…" ' +
-          'style="width:62%;box-sizing:border-box;background:#111;' +
-          'color:#eee;border:1px solid #555;border-radius:6px;' +
-          'padding:5px;margin-top:4px">' +
-        ' <button data-muse-ui="prev">↑ Prev</button>' +
-        ' <button data-muse-ui="next">↓ Next</button>' +
-        ' <span data-muse-ui="search-count"></span></div>' +
-      '<div style="margin:8px 0"><b>Presets</b><br>' +
-        '<select data-muse-ui="preset-sel" style="width:55%;margin-top:4px;' +
-          'background:#111;color:#eee;border:1px solid #555;' +
-          'border-radius:6px;padding:5px"></select>' +
+      '<div style="margin:6px 0"><label style="cursor:pointer">' +
+        '<input type="checkbox" data-muse-ui="heat-toggle"> ' +
+        'Reading heat</label>' +
+        '<div style="opacity:.7;font-size:12px">Each message ' +
+          'accrues dwell only while this window is on screen ' +
+          'and focused; its edge bar warms as dwell nears the ' +
+          'read time for its length. Solid orange = read. ' +
+          'Messages from before dwell tracking count as unread ' +
+          'until dwelled — Review missed sweeps them.</div></div>' +
+      '<div style="margin:6px 0"><label style="cursor:pointer">' +
+        '<input type="checkbox" data-muse-ui="aa-toggle"> ' +
+        'Auto-approve</label>' +
+        '<div style="opacity:.7;font-size:12px">Clicks Allow on ' +
+          'Muse approval cards — “Always allow” when offered. ' +
+          'Purchase cards are never auto-approved.</div>' +
+        '<div data-muse-ui="aa-count" style="margin-top:2px"></div>' +
+        '<div data-muse-ui="aa-log" style="opacity:.7;' +
+          'font-size:12px"></div></div>' +
+      '<div style="margin:6px 0"><button ' +
+        'data-muse-ui="scroll-toggle"></button></div>' +
+      '<div style="margin:6px 0;display:flex;gap:6px">' +
+        '<button data-muse-ui="export">Export</button>' +
+        '<button data-muse-ui="import">Import</button></div>';
+    // The foot of the sidebar: a sibling right after the chat
+    // list when the list's parent is a small sidebar root, else
+    // the list's own last child.
+    const parent = list.parentElement;
+    if (parent && parent !== document.body &&
+        parent.children.length <= 8)
+      parent.insertBefore(section, list.nextSibling);
+    else list.appendChild(section);
+    ui.panel = section;
+    ui.dwellStatus =
+      section.querySelector('[data-muse-ui="dwell-status"]');
+    ui.aaCount = section.querySelector('[data-muse-ui="aa-count"]');
+    ui.aaLog = section.querySelector('[data-muse-ui="aa-log"]');
+    section.querySelector('[data-muse-ui="aa-toggle"]')
+      .addEventListener('change', e => {
+        store.autoApprove = e.target.checked;
+        storeSave();
+        renderAa();
+        toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
+      });
+    section.querySelector('[data-muse-ui="heat-toggle"]')
+      .addEventListener('change', e => {
+        setHeat(e.target.checked);
+        toast('reading heat bars: ' + (store.heat ? 'ON' : 'OFF'));
+      });
+    section.querySelector('[data-muse-ui="scroll-toggle"]')
+      .addEventListener('click', () => {
+        const api = window.__museScroll337;
+        if (api && typeof api.toggle === 'function') {
+          api.toggle();
+          renderScrollRow339();
+          toast('scroll control: ' + (api.enabled() ? 'ON' : 'OFF'));
+        }
+      });
+    section.querySelector('[data-muse-ui="export"]')
+      .addEventListener('click', doExport);
+    section.querySelector('[data-muse-ui="import"]')
+      .addEventListener('click', doImport);
+    return true;
+  };
+
+  // -- presets + sessions, inside the Broadcast panel -------------------
+  const buildBcSections = () => {
+    const bcPanel = document.getElementById('muse-bc-panel');
+    if (!bcPanel) return false;
+    const existing = bcPanel.querySelector('[data-muse-ui="preset-sel"]');
+    if (existing) {
+      if (!ui.presetSel) {
+        ui.presetSel = existing;
+        ui.sessList =
+          bcPanel.querySelector('[data-muse-ui="sess-list"]');
+      }
+      return false;
+    }
+    const wrap = document.createElement('div');
+    wrap.setAttribute('data-muse-ui', 'bc-sections');
+    wrap.style.cssText = 'margin-top:10px;border-top:1px solid ' +
+      '#ddd;padding-top:8px';
+    wrap.innerHTML =
+      '<div style="margin:4px 0"><b>Presets</b><br>' +
+        '<select data-muse-ui="preset-sel" style="width:55%;' +
+          'margin-top:4px;background:#fff;color:#111;' +
+          'border:1px solid #c9c9c9;border-radius:6px;' +
+          'padding:5px"></select>' +
         ' <button data-muse-ui="preset-load">Load</button>' +
         ' <button data-muse-ui="preset-save">Save</button>' +
         ' <button data-muse-ui="preset-del">Delete</button></div>' +
@@ -3155,77 +3468,15 @@
         '<button data-muse-ui="sess-broadcast" style="margin-top:4px">' +
           'Broadcast preset to checked</button>' +
         '<div data-muse-ui="sess-status" style="margin-top:4px;' +
-          'opacity:.85"></div></div>' +
-      '<div style="margin:8px 0"><b>Auto-approve</b> ' +
-        '<label style="opacity:.85"><input type="checkbox" ' +
-          'data-muse-ui="aa-toggle"> on</label>' +
-        '<div style="opacity:.7;font-size:12px">Clicks Allow on Muse ' +
-          'approval cards — “Always allow” when offered. Purchase ' +
-          'cards are never auto-approved.</div>' +
-        '<div data-muse-ui="aa-count" style="margin-top:2px"></div>' +
-        '<div data-muse-ui="aa-log" style="opacity:.7;font-size:12px">' +
-          '</div></div>' +
-      '<div style="margin:8px 0"><b>Reading heat</b> ' +
-        '<label style="opacity:.85"><input type="checkbox" ' +
-          'data-muse-ui="heat-toggle"> on</label>' +
-        '<div style="opacity:.7;font-size:12px">Each message ' +
-          'accrues dwell only while this window is on screen ' +
-          'and focused; its edge bar warms as dwell nears the ' +
-          'read time for its length. Solid orange = read. ' +
-          'Messages from before dwell tracking count as unread ' +
-          'until dwelled — Review missed (above) sweeps ' +
-          'them.</div></div>' +
-      '<div style="margin:8px 0;display:flex;gap:6px">' +
-        '<button data-muse-ui="export">Export</button>' +
-        '<button data-muse-ui="import">Import</button></div>';
-    document.body.appendChild(panel);
-    ui.panel = panel;
-    ui.presetSel = panel.querySelector('[data-muse-ui="preset-sel"]');
-    ui.sessList = panel.querySelector('[data-muse-ui="sess-list"]');
-    ui.dwellStatus = panel.querySelector('[data-muse-ui="dwell-status"]');
-    ui.aaCount = panel.querySelector('[data-muse-ui="aa-count"]');
-    ui.aaLog = panel.querySelector('[data-muse-ui="aa-log"]');
-
-    btn.addEventListener('click', () => {
-      const open = panel.style.display !== 'none';
-      panel.style.display = open ? 'none' : 'block';
-      if (!open) {
-        refresh();
-        renderPresets();
-        renderSessions();
-        renderAa();
-        renderDwellPanel();
-        const tgl = panel.querySelector('[data-muse-ui="show-arch"]');
-        if (tgl) tgl.checked = !!store.showArchived;
-      }
-    });
-    panel.querySelector('[data-muse-ui="close"]')
-      .addEventListener('click', () => { panel.style.display = 'none'; });
-    panel.querySelector('[data-muse-ui="resume"]')
-      .addEventListener('click', () => resumeToFirstUnread());
-    panel.querySelector('[data-muse-ui="bottom"]')
-      .addEventListener('click', () => jumpToBottom());
-    panel.querySelector('[data-muse-ui="review"]')
-      .addEventListener('click', () => startReviewPass());
-    const searchInput = panel.querySelector('[data-muse-ui="search"]');
-    let searchTimer = 0;
-    searchInput.addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => runSearch(searchInput.value.trim()),
-        300);
-    });
-    searchInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); stepSearch(1); }
-    });
-    panel.querySelector('[data-muse-ui="prev"]')
-      .addEventListener('click', () => stepSearch(-1));
-    panel.querySelector('[data-muse-ui="next"]')
-      .addEventListener('click', () => stepSearch(1));
-    panel.querySelector('[data-muse-ui="preset-load"]')
+          'opacity:.85"></div></div>';
+    bcPanel.appendChild(wrap);
+    ui.presetSel = wrap.querySelector('[data-muse-ui="preset-sel"]');
+    ui.sessList = wrap.querySelector('[data-muse-ui="sess-list"]');
+    wrap.querySelector('[data-muse-ui="preset-load"]')
       .addEventListener('click', () => loadPreset(ui.presetSel.value));
-    panel.querySelector('[data-muse-ui="preset-save"]')
+    wrap.querySelector('[data-muse-ui="preset-save"]')
       .addEventListener('click', savePreset);
-    panel.querySelector('[data-muse-ui="preset-del"]')
+    wrap.querySelector('[data-muse-ui="preset-del"]')
       .addEventListener('click', () => {
         const n = ui.presetSel.value;
         if (!n) return;
@@ -3234,34 +3485,44 @@
         renderPresets();
         toast('preset deleted: ' + n);
       });
-    panel.querySelector('[data-muse-ui="show-arch"]')
-      .addEventListener('change', e => {
-        store.showArchived = e.target.checked;
-        storeSave();
-        renderSessions();
-      });
-    panel.querySelector('[data-muse-ui="sess-refresh"]')
+    const archTgl = wrap.querySelector('[data-muse-ui="show-arch"]');
+    archTgl.checked = !!store.showArchived;
+    archTgl.addEventListener('change', e => {
+      store.showArchived = e.target.checked;
+      storeSave();
+      renderSessions();
+    });
+    wrap.querySelector('[data-muse-ui="sess-refresh"]')
       .addEventListener('click', scanSessions);
-    panel.querySelector('[data-muse-ui="sess-broadcast"]')
+    wrap.querySelector('[data-muse-ui="sess-broadcast"]')
       .addEventListener('click', () =>
         broadcastPreset(ui.presetSel.value));
-    panel.querySelector('[data-muse-ui="aa-toggle"]')
-      .addEventListener('change', e => {
-        store.autoApprove = e.target.checked;
-        storeSave();
-        renderAa();
-        toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
-      });
-    panel.querySelector('[data-muse-ui="heat-toggle"]')
-      .addEventListener('change', e => {
-        setHeat(e.target.checked);
-        toast('reading heat bars: ' + (store.heat ? 'ON' : 'OFF'));
-      });
-    panel.querySelector('[data-muse-ui="export"]')
-      .addEventListener('click', doExport);
-    panel.querySelector('[data-muse-ui="import"]')
-      .addEventListener('click', doImport);
+    return true;
   };
+
+  // -- assembly ---------------------------------------------------------
+  const buildNativeUI = () => {
+    if (!document.body) return;
+    let built = false;
+    try { built = buildFindBar() || built; } catch (e) { /* absent */ }
+    try { built = placeSearchBtn() || built; } catch (e) { /* absent */ }
+    try { built = buildSettings() || built; } catch (e) { /* absent */ }
+    try { built = buildBcSections() || built; } catch (e) { /* absent */ }
+    if (built) {
+      // First seating only: a re-render on every keep-alive tick
+      // would fight Robert's hands (checkbox focus, list scroll).
+      if (ui.presetSel) renderPresets();
+      if (ui.sessList) renderSessions();
+      if (ui.panel) {
+        renderAa();
+        renderDwellPanel();
+        renderScrollRow339();
+      }
+    }
+  };
+  // exposed for tests / console tinkering
+  window.__museToolbox339 = { buildNativeUI, toggleFindBar,
+                              renderScrollRow339 };
 
   // ---- auto-approve (v3.4) ---------------------------------------------
   // Watches for Muse's permission/approval cards and clicks Allow for
@@ -3644,30 +3905,47 @@
       renderAa();
       toast('auto-approve: ' + (store.autoApprove ? 'ON' : 'OFF'));
     });
+    // v3.39: the menu also carries the controls whose native
+    // homes are page-dependent (the find bar's header button,
+    // the sidebar section), so they stay reachable everywhere.
+    GM_registerMenuCommand('🔎 Search this chat', () => toggleFindBar());
+    GM_registerMenuCommand('🔥 Toggle reading heat', () => {
+      setHeat(!(store.heat !== false));
+      toast('reading heat bars: ' + (store.heat ? 'ON' : 'OFF'));
+    });
+    GM_registerMenuCommand('🧭 Toggle scroll control', () => {
+      const api = window.__museScroll337;
+      if (api && typeof api.toggle === 'function') {
+        api.toggle();
+        renderScrollRow339();
+        toast('scroll control: ' + (api.enabled() ? 'ON' : 'OFF'));
+      }
+    });
   }
 
-  // v3.19: buildPanel is a one-shot build. The old
-  // DOMContentLoaded fallback could never fire at
-  // document-idle (the event is already past), and a route
-  // change / hydration that tore the panel out left the module
-  // with no UI for the rest of the session. Arm against a late
-  // body, then keep the panel alive.
-  const tbPanelArm = () => {
-    if (document.body) { buildPanel(); return true; }
+  // v3.19: the UI build is armed against a late body, then
+  // kept alive — a route change / hydration can tear any
+  // of the placements out, and each builder re-seats only
+  // its own missing piece. v3.39: the builders place the
+  // native surfaces (find bar, header search button, sidebar
+  // settings section, Broadcast-panel sections) instead of
+  // the old floating button + panel.
+  const tbUiArm = () => {
+    if (document.body) { buildNativeUI(); return true; }
     return false;
   };
-  if (!tbPanelArm()) {
+  if (!tbUiArm()) {
     const iv = setInterval(() => {
-      if (tbPanelArm()) clearInterval(iv);
+      if (tbUiArm()) clearInterval(iv);
     }, 250);
     setTimeout(() => clearInterval(iv), 15000);
   }
   setInterval(() => {
-    if (document.body &&
-        !document.querySelector('[data-muse-ui="tools-btn"]')) {
-      buildPanel();
-    }
+    if (document.body) buildNativeUI();
   }, 3000);
+  document.addEventListener('muse-route-change', () => {
+    setTimeout(buildNativeUI, 350);
+  });
   onConvMaybeChanged();
     console.info('[muse] module toolbox ready');
   } catch (e) {
@@ -4285,30 +4563,30 @@
     panel = document.createElement('div');
     panel.setAttribute('data-muse-ui', 'builder-template');
     panel.style.cssText = 'position:fixed;right:16px;bottom:156px;z-index:99999;' +
-      'width:min(480px,92vw);background:#1b1b1f;color:#eee;border:1px solid #555;' +
+      'width:min(480px,92vw);background:#ffffff;color:#111;border:1px solid #c9c9c9;' +
       'border-radius:10px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);' +
       'font:13px/1.45 system-ui,sans-serif';
     panel.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center">' +
         '<b>Builder prompt template</b>' +
-        '<button data-act="close" style="background:none;border:none;color:#aaa;' +
+        '<button data-act="close" style="background:none;border:none;color:#666;' +
           'font-size:16px;cursor:pointer">✕</button>' +
       '</div>' +
       '<textarea rows="14" style="width:100%;box-sizing:border-box;margin-top:8px;' +
-        'background:#111;color:#eee;border:1px solid #555;border-radius:6px;' +
+        'background:#fff;color:#111;border:1px solid #c9c9c9;border-radius:6px;' +
         'padding:6px;font:12px/1.5 ui-monospace,monospace"></textarea>' +
       '<div style="display:flex;gap:8px;margin-top:8px">' +
         '<button data-act="insert" style="flex:1;padding:6px;border-radius:6px;' +
-          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'border:1px solid #c9c9c9;background:#ffffff;color:#111;cursor:pointer">' +
           'Insert into composer</button>' +
         '<button data-act="save" style="padding:6px 10px;border-radius:6px;' +
-          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'border:1px solid #c9c9c9;background:#ffffff;color:#111;cursor:pointer">' +
           'Save</button>' +
         '<button data-act="reset" style="padding:6px 10px;border-radius:6px;' +
-          'border:1px solid #777;background:#2a2a30;color:#eee;cursor:pointer">' +
+          'border:1px solid #c9c9c9;background:#ffffff;color:#111;cursor:pointer">' +
           'Reset</button>' +
       '</div>' +
-      '<div data-role="status" style="margin-top:6px;color:#9a9;font-size:12px"></div>';
+      '<div data-role="status" style="margin-top:6px;color:#2e7d32;font-size:12px"></div>';
     document.body.appendChild(panel);
     const ta = panel.querySelector('textarea');
     ta.value = loadTemplate();
@@ -4399,10 +4677,12 @@
 // (see the route watch module) and a log-once note when the
 // dock fallback is active on a page, so the console explains
 // which mode the UI is in and why.
-// v3.37 — the strip and the dock now carry ONE button each:
-// the 🧰 hub. Every control this module used to place as its
-// own button (📡 🛠 ✓ ↩ ⬇) is a row in the hub panel;
-// the actions below are unchanged and the rows call them.
+// v3.39 — the fold is reversed (Robert: integrate the
+// tools into the interface, in their most appropriate
+// places): the strip and the dock carry the six controls
+// as their own buttons again (STRIP_DEFS / DOCK_DEFS
+// below); the settings-type controls live in the toolbox
+// module's sidebar section and search in the chat header.
 // Delete this block (and set @version back to 3.17) to revert.
 // ======================================================================
 (() => {
@@ -4467,26 +4747,25 @@
       '@media (prefers-color-scheme:dark){' +
         'html:not([data-theme="light"]) #' + DOCK_ID + '>button{' +
         'background:#2a2a30;color:#eeeeee;border-color:#555555}}' +
-      // v3.37: the hub panel, and the chrome fold — the Reader
-      // script's icon and any leftover ↩ pill are hidden by rule
-      // (their scripts keep running; the hub panel proxies their
-      // actions). The one visible icon is the strip/dock 🧰.
-      '[data-muse-ui="reader-icon"]{display:none !important}' +
-      '[data-muse-ui="top-resume"]{display:none !important}' +
-      '#muse-v337-hub-panel{position:fixed;right:16px;bottom:64px;' +
-        'z-index:100003;width:272px;background:#1c1c1e;color:#eee;' +
-        'border:1px solid #555;border-radius:10px;padding:8px;' +
-        'font:13px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}' +
-      '#muse-v337-hub-panel>button{display:flex;align-items:center;' +
-        'gap:8px;width:100%;box-sizing:border-box;text-align:left;' +
-        'background:none;border:none;color:inherit;padding:7px 8px;' +
-        'border-radius:6px;cursor:pointer;font:13px sans-serif}' +
-      '#muse-v337-hub-panel>button:hover{background:rgba(127,127,127,.22)}';
+      // v3.39: no chrome is hidden any more — the Reader's
+      // icon and the ↩ pill are back in the interface
+      // where they belong. One vestige rule: a hub panel an
+      // earlier build opened this session must never show
+      // again (ensureUI also removes the element on sight).
+      '#muse-v337-hub-panel{display:none !important}';
     (document.head || document.documentElement).appendChild(st);
   };
 
   // ---- actions (same mechanics the dock used) -----------------------
   const broadcastAction = () => {
+    // v3.39: the broadcast module exposes its toggle directly
+    // (window.__museBroadcast30); the hidden-button click
+    // below remains the fallback.
+    const api30 = window.__museBroadcast30;
+    if (api30 && typeof api30.toggle === 'function') {
+      api30.toggle();
+      return;
+    }
     // Toggle the existing 📣 Broadcast panel via its own button, so
     // the v3.0 open/close + render logic runs exactly as designed.
     const all = document.querySelectorAll('button');
@@ -4711,116 +4990,50 @@
     toast('🛠 Builder not ready yet — try again in a moment.');
   };
 
-  // ---- the ONE icon + hub panel (v3.37) ---------------------------
-  // Robert (Dec 21, 2026): "combine all controls into one icon
-  // plz". The strip and the dock now carry exactly ONE button —
-  // 🧰 — and every control the script used to scatter across the
-  // chrome (the strip's 📡 🛠 ✓ ↩ ⬇, the header 📡 and ⚙️ gear,
-  // the floating 📣 and 🧰 buttons, the ↩ top pill, the builder's
-  // own button, the Reader script's 🔊 icon) lives in the panel
-  // that one icon opens. Each row runs the SAME action the old
-  // control ran — same handlers, same status wording inside the
-  // panels it opens; nothing dropped, nothing renamed. The
-  // per-message mark buttons are not chrome — they belong to
-  // their messages and stay on them; the skip/review chips are
-  // transient in-flow UI and stay as they are.
-  const HUB_PANEL_ID = 'muse-v337-hub-panel';
+  // ---- the controls, back in the interface (v3.39) ---------------
+  // Robert (Dec 21, 2026): "integrate the tools into the
+  // interface normally in the most appropriate place for each
+  // control or option, try to make it blend in." The v3.37
+  // one-icon fold is REVERSED: the strip beside the mic carries
+  // each control as its own small icon button again (Robert's
+  // Dec 18 design — "make all small icons next to mic icon"),
+  // dressed exactly like the host toolbar's own buttons by the
+  // strip stylesheet, and the fallback dock carries the same
+  // six as labelled pills. Every button runs the SAME action
+  // the hub row ran — same handlers, same status wording in
+  // the surfaces they open; nothing dropped, nothing renamed.
+  // The Reader script's own 🔊 icon seats itself in this same
+  // strip (it was never ours to fold away) and the ↩ pill is
+  // back at the top of the chat — both un-hidden in the
+  // stylesheet above. The settings-type controls (reading
+  // heat, auto-approve, scroll control, export/import) live
+  // in the toolbox module's sidebar section now, and search
+  // in the chat header — each where it belongs, per the same
+  // directive.
   const reviewAction = () => {
     const api = window.__museDwell331;
     if (api && typeof api.review === 'function') { api.review(); return; }
     toast('🔍 Review not ready yet — try again in a moment.');
   };
-  const readerAction = () => {
-    // The Reader is its own script (muse-reader.user.js); its
-    // icon is hidden by this module's stylesheet and its action
-    // is proxied here — a click on the hidden icon runs the
-    // reader's own toggle, exactly as the strip's 📡 has always
-    // clicked the hidden 📣.
-    const b = document.querySelector('[data-muse-ui="reader-icon"]');
-    if (b) { b.click(); return; }
-    toast('🔊 Reader is not running on this page — it is the ' +
-      'separate muse-reader script.');
-  };
-  const toolsAction = () => {
-    const tb = document.querySelector('[data-muse-ui="tools-btn"]');
-    if (tb) { tb.click(); return; }
-    const panel = document.querySelector('[data-muse-ui="panel"]');
-    if (panel) {
-      panel.style.display =
-        panel.style.display === 'none' ? 'block' : 'none';
-      return;
-    }
-    toast('🧰 Tools panel not ready yet — try again in a moment.');
-  };
-  const renderHubScrollRow = row => {
-    if (!row) return;
-    const api = window.__museScroll337;
-    const on = api && typeof api.enabled === 'function'
-      ? api.enabled() : true;
-    row.textContent = '🧭 Scroll control: ' + (on ? 'on' : 'off');
-  };
-  const scrollToggleAction = row => {
-    const api = window.__museScroll337;
-    if (api && typeof api.toggle === 'function') {
-      api.toggle();
-      renderHubScrollRow(row);
-      return;
-    }
-    toast('🧭 Scroll control not ready yet — try again in a moment.');
-  };
-  const closeHubPanel = () => {
-    const p = document.getElementById(HUB_PANEL_ID);
-    if (p) p.style.display = 'none';
-  };
-  const toggleHubPanel = () => {
-    if (!document.body) return;
-    ensureStyle();
-    let p = document.getElementById(HUB_PANEL_ID);
-    if (p && p.style.display !== 'none') {
-      p.style.display = 'none';
-      return;
-    }
-    if (!p) {
-      p = document.createElement('div');
-      p.id = HUB_PANEL_ID;
-      p.setAttribute('data-muse-ui', 'hub-panel');
-      const rows = [
-        ['📣 Broadcast', () => { closeHubPanel(); broadcastAction(); }],
-        ['🛠 Builder prompt', () => { closeHubPanel(); builderAction(); }],
-        ['↩ Jump to last unread', () => { closeHubPanel(); resumeAction(); }],
-        ['⬇ Jump to bottom', () => { closeHubPanel(); bottomAction(); }],
-        ['✓ Mark all read', () => { closeHubPanel(); markAllAction(); }],
-        ['🔍 Review missed', () => { closeHubPanel(); reviewAction(); }],
-        ['🔊 Reader', () => { closeHubPanel(); readerAction(); }],
-        ['🧰 All tools — presets, search, sessions',
-          () => { closeHubPanel(); toolsAction(); }]
-      ];
-      rows.forEach(([label, fn]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = label;
-        b.addEventListener('click', ev => {
-          ev.preventDefault();
-          fn();
-        });
-        p.appendChild(b);
-      });
-      const srow = document.createElement('button');
-      srow.type = 'button';
-      srow.setAttribute('data-muse-ui', 'hub-scroll-row');
-      srow.addEventListener('click', ev => {
-        ev.preventDefault();
-        scrollToggleAction(srow);
-      });
-      p.appendChild(srow);
-      renderHubScrollRow(srow);
-      document.body.appendChild(p);
-    } else {
-      renderHubScrollRow(
-        p.querySelector('[data-muse-ui="hub-scroll-row"]'));
-    }
-    p.style.display = 'block';
-  };
+  const STRIP_DEFS = [
+    ['muse-v339-bc', '📣', 'Broadcast to side chats', broadcastAction],
+    ['muse-v339-builder', '🛠', 'Builder prompt template', builderAction],
+    ['muse-v339-resume', '↩', 'Jump to last unread', resumeAction],
+    ['muse-v339-bottom', '⬇', 'Jump to bottom', bottomAction],
+    ['muse-v339-mark', '✓', 'Mark all read', markAllAction],
+    ['muse-v339-review', '🔍', 'Review missed messages', reviewAction]
+  ];
+  const DOCK_DEFS = [
+    ['muse-v339-dock-bc', '📣 Broadcast', broadcastAction],
+    ['muse-v339-dock-builder', '🛠 Builder', builderAction],
+    ['muse-v339-dock-resume', '↩ Last unread', resumeAction],
+    ['muse-v339-dock-bottom', '⬇ Bottom', bottomAction],
+    ['muse-v339-dock-mark', '✓ Mark all read', markAllAction],
+    ['muse-v339-dock-review', '🔍 Review missed', reviewAction]
+  ];
+  const isReaderIcon = el =>
+    el.id === 'muse-reader-icon' ||
+    (el.getAttribute && el.getAttribute('data-muse-ui') === 'reader-icon');
 
   // ---- the strip ------------------------------------------------------
   const makeStripButton = (id, glyph, title, action) => {
@@ -4847,17 +5060,31 @@
       strip.id = STRIP_ID;
       strip.setAttribute('data-muse-ui', 'mic-strip');
     }
-    // v3.37: exactly ONE button in the strip — the 🧰 hub.
-    if (!strip.querySelector('#muse-v337-hub')) {
-      strip.appendChild(makeStripButton('muse-v337-hub',
-        '🧰', 'Muse controls', toggleHubPanel));
-    }
-    // Remove any pre-v3.37 buttons an older build left in this
-    // strip node earlier this session (theirs are gone for good).
-    [...strip.children].forEach(ch => {
-      if (ch.id !== 'muse-v337-hub') ch.remove();
+    // v3.39: one button per control (STRIP_DEFS). Creating the
+    // missing ones and re-appending in def order also retires
+    // any 🧰 hub button an earlier build left in this strip
+    // node this session (the sweep below removes it), and
+    // normalizes the order. The Reader's icon is a guest: it
+    // is never removed by the sweep.
+    let changed = false;
+    STRIP_DEFS.forEach(([id, glyph, title, fn]) => {
+      if (!strip.querySelector('#' + id)) {
+        strip.appendChild(makeStripButton(id, glyph, title, fn));
+        changed = true;
+      }
     });
-    // size the strip's button off the mic's own footprint when
+    [...strip.children].forEach(ch => {
+      if (isReaderIcon(ch)) return;
+      if (!STRIP_DEFS.some(([id]) => id === ch.id)) {
+        ch.remove();
+        changed = true;
+      }
+    });
+    if (changed) STRIP_DEFS.forEach(([id]) => {
+      const b = strip.querySelector('#' + id);
+      if (b) strip.appendChild(b); // moves it: def order restored
+    });
+    // size the strip's buttons off the mic's own footprint when
     // the page will tell us (host toolbars run ~28–36px)
     const r = mic.getBoundingClientRect && mic.getBoundingClientRect();
     if (r && r.height >= 20 && r.height <= 48)
@@ -4869,7 +5096,7 @@
     return strip;
   };
 
-  // ---- the fallback dock (one button under the v3.37 fold) -------
+  // ---- the fallback dock (the strip’s six, as labelled pills) -------
   const ensureDock = () => {
     if (!document.body) return null;
     ensureStyle();
@@ -4882,23 +5109,29 @@
       dock.setAttribute('data-muse-ui', 'dock');
       document.body.appendChild(dock);
     }
-    // v3.37: the dock, too, is exactly ONE button — the same 🧰
-    // hub the strip carries, opening the same panel.
-    if (!dock.querySelector('#muse-v337-dock-hub')) {
-      const b = document.createElement('button');
-      b.id = 'muse-v337-dock-hub';
-      b.type = 'button';
-      b.textContent = '🧰 Muse controls';
-      b.title = 'Muse controls';
-      b.setAttribute('aria-label', 'Muse controls');
-      b.addEventListener('click', ev => {
-        ev.preventDefault();
-        toggleHubPanel();
-      });
-      dock.appendChild(b);
-    }
+    // v3.39: the dock carries the same six controls as the
+    // strip, as labelled pills (the dock's own dress since
+    // v3.17). A 🧰 hub button left by an earlier build this
+    // session is swept; the Reader's icon, when it seats
+    // itself here, is a guest and stays.
+    DOCK_DEFS.forEach(([id, label, fn]) => {
+      if (!dock.querySelector('#' + id)) {
+        const b = document.createElement('button');
+        b.id = id;
+        b.type = 'button';
+        b.textContent = label;
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.addEventListener('click', ev => {
+          ev.preventDefault();
+          fn();
+        });
+        dock.appendChild(b);
+      }
+    });
     [...dock.children].forEach(ch => {
-      if (ch.id !== 'muse-v337-dock-hub') ch.remove();
+      if (isReaderIcon(ch)) return;
+      if (!DOCK_DEFS.some(([id]) => id === ch.id)) ch.remove();
     });
     return dock;
   };
@@ -4910,7 +5143,11 @@
   // gone past a short grace window (composer re-renders blink).
   const ensureUI = () => {
     if (!document.body) return;
-    hideBuilderBtn(); // v3.37: the fold holds on every tick
+    hideBuilderBtn();
+    // v3.39: a hub panel left in the DOM by an earlier build
+    // this session is removed on sight — it never reopens.
+    const hubLeft = document.getElementById('muse-v337-hub-panel');
+    if (hubLeft) hubLeft.remove();
     const mic = findMic();
     if (mic) {
       ensureStrip(mic);
@@ -4921,7 +5158,7 @@
     const strip = document.getElementById(STRIP_ID);
     if (strip && strip.isConnected) {
       // The mic isn't identifiable this tick but our strip is
-      // still in the tree with all three buttons — the composer
+      // still in the tree with its buttons — the composer
       // is likely mid-re-render. Leave the UI standing; the next
       // ticks re-validate the anchor.
       lastStripLiveAt = Date.now();
@@ -5032,5 +5269,187 @@
     console.info('[muse] module route watch (v3.19) ready');
   } catch (e) {
     console.error('[muse] module route watch (v3.19) init failed:', e);
+  }
+})();
+
+// ======================================================================
+// v3.39 — Composer focus: typing focus lives in the composer.
+//
+// Robert (Dec 21, 2026, live test of v3.38): "i should not have
+// to click in message box to type message, focus should always
+// be there. and hsould not have to click off box to pgup/down
+// or wheel scroll." The scroll half of that is the scroll
+// module's composer exception (PageUp/PageDown and the wheel
+// scroll the conversation while the composer is focused, plan-
+// first as always — and scrolling never moves focus). This
+// module is the focus half:
+//
+//   * ROUTE: a printable keystroke that arrives while focus is
+//     on the page body or another non-editable element moves
+//     focus into the composer — synchronously, inside the
+//     keydown's capture phase, WITHOUT preventDefault, so the
+//     keystroke's own text input lands in the composer and the
+//     character is never lost. The caret goes to the end of
+//     any draft already there.
+//   * RESTORE: after a send (the app's send button clicked, or
+//     Enter pressed in the composer), focus returns to the
+//     composer once the app settles — if it landed on the body.
+//   * DEFAULT: on page load and on SPA route changes, when
+//     nothing else holds focus, the composer takes it.
+//
+// HARD GUARDS (theft is worse than absence):
+//   * a keystroke aimed at any genuine editable — an input,
+//     textarea, select or contenteditable, the composer
+//     included — is never touched: that field keeps its keys.
+//   * focus inside a dialog, menu, listbox or modal is
+//     deliberate and is never stolen; neither is a restore
+//     allowed to pull focus out of one.
+//   * Ctrl / Cmd / Alt chords, function keys and IME
+//     composition are never intercepted — shortcuts stay the
+//     browser's and the app's. Space on a button, link or tab
+//     still activates it (it is that control's key, not text).
+//   * every focus() uses preventScroll — this module never
+//     moves the view (the script's oldest law).
+//   * if the composer cannot be found or cannot be focused,
+//     focus is left exactly as it was. Fail absent, never
+//     fight the user.
+// Delete this block (and set @version back to 3.38) to revert.
+// ======================================================================
+(() => {
+  'use strict';
+  try {
+  const isOurs = el => !!(el && el.closest &&
+    el.closest('[data-muse-ui],[data-muse-bc-ui]'));
+  // The composer, by the family's standing rule: a visible
+  // editable outside our own UI, nearest the viewport bottom.
+  const findComposerEl = () => {
+    const cands = [...document.querySelectorAll(
+      'textarea, [contenteditable="true"], [contenteditable=""]')]
+      .filter(el => !isOurs(el) && el.getClientRects().length > 0);
+    if (!cands.length) return null;
+    cands.sort((a, b) => b.getBoundingClientRect().bottom -
+                         a.getBoundingClientRect().bottom);
+    return cands[0];
+  };
+  const editableOf = t => (t && t.closest)
+    ? t.closest('input, textarea, select, [contenteditable]')
+    : null;
+  const inDialog = t => !!(t && t.closest && t.closest(
+    '[role="dialog"],[role="menu"],[role="listbox"],[aria-modal="true"]'));
+  const tryFocus = ed => {
+    try { ed.focus({ preventScroll: true }); }
+    catch (e) {
+      try { ed.focus(); } catch (e2) { return false; }
+    }
+    return document.activeElement === ed ||
+      !!(ed.contains && ed.contains(document.activeElement));
+  };
+  const caretToEnd = ed => {
+    try {
+      if (ed.tagName === 'TEXTAREA' || ed.tagName === 'INPUT') {
+        const n = ed.value.length;
+        ed.setSelectionRange(n, n);
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel) return;
+      const range = document.createRange();
+      range.selectNodeContents(ed);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (e) { /* the focus landed; the caret is a nicety */ }
+  };
+  const focusComposer = () => {
+    const ed = findComposerEl();
+    if (!ed) return false;
+    if (document.activeElement === ed) return true;
+    if (!tryFocus(ed)) return false;
+    caretToEnd(ed);
+    return true;
+  };
+
+  // ---- route: stray typing goes to the composer ---------------------
+  window.addEventListener('keydown', e => {
+    if (!e.isTrusted) return;
+    if (e.isComposing || e.key === 'Process' || e.keyCode === 229)
+      return; // IME composition is the IME's, not ours
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // shortcuts
+    if (!e.key || e.key.length !== 1) return; // printable singles only
+    const t = e.target;
+    if (editableOf(t)) return;  // a genuine input keeps its keys
+    if (inDialog(t)) return;    // modal/menu focus is deliberate
+    if (e.key === ' ' && t && t.closest && t.closest(
+      'button, a, [role="button"], [role="tab"], [role="option"]'))
+      return; // space activates the focused control — its own key
+    const ed = findComposerEl();
+    if (!ed) return;            // nowhere to type: leave focus be
+    if (document.activeElement === ed) return;
+    // Focus moves NOW, inside the capture phase, and the event
+    // is never preventDefaulted: the browser directs the coming
+    // text input at the newly focused composer, so the typed
+    // character lands there whole.
+    if (tryFocus(ed)) caretToEnd(ed);
+  }, true);
+
+  // ---- restore: focus returns to the composer after a send ----------
+  const refocusSoon = () => {
+    [120, 450].forEach(ms => setTimeout(() => {
+      const ae = document.activeElement;
+      if (ae && editableOf(ae)) return; // typing somewhere real
+      if (ae && inDialog(ae)) return;   // a dialog owns focus
+      focusComposer();
+    }, ms));
+  };
+  window.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    const b = e.target && e.target.closest
+      ? e.target.closest('button, [role="button"]') : null;
+    if (!b || isOurs(b)) return;
+    const ed = findComposerEl();
+    if (!ed) return;
+    // the send control lives in the composer's own toolbar
+    // scopes (the ancestor chain that holds the composer)
+    let node = ed, inScope = false;
+    for (let d = 0; d < 8 && node; d++) {
+      node = node.parentElement;
+      if (node && node.contains(b)) { inScope = true; break; }
+    }
+    if (!inScope) return;
+    const lab = ((b.getAttribute &&
+      (b.getAttribute('aria-label') || b.getAttribute('title'))) ||
+      b.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/send/i.test(lab)) return;
+    refocusSoon();
+  }, true);
+  window.addEventListener('keydown', e => {
+    if (!e.isTrusted) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey ||
+        e.metaKey || e.altKey) return;
+    const ed = findComposerEl();
+    if (!ed) return;
+    if (e.target !== ed && !(ed.contains && ed.contains(e.target)))
+      return;
+    refocusSoon();
+  }, true);
+
+  // ---- default: the composer holds focus when nothing else does -----
+  const defaultFocus = () => {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body) return;
+    focusComposer();
+  };
+  document.addEventListener('muse-route-change',
+    () => setTimeout(defaultFocus, 350));
+  if (document.readyState === 'complete')
+    setTimeout(defaultFocus, 600);
+  else window.addEventListener('load',
+    () => setTimeout(defaultFocus, 600));
+
+  // exposed for tests / console tinkering
+  window.__museFocus339 = { focusComposer, findComposerEl };
+    console.info('[muse] module composer focus (v3.39) ready');
+  } catch (e) {
+    console.error('[muse] module composer focus (v3.39) init failed:', e);
   }
 })();
