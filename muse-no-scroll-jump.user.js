@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.36
+// @version      3.37
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -13,533 +13,465 @@
 // ==/UserScript==
 (() => {
   try {
-  // v3.2: the script now declares GM_* grants, so Tampermonkey runs it in
-  // a sandbox whose Element prototype is NOT the page's. The prototype
-  // overrides below must patch the PAGE realm's Element or the page's own
-  // scroll calls would slip past them — use unsafeWindow when present.
+  // v3.2: the script declares GM_* grants, so Tampermonkey runs it
+  // in a sandbox whose Element prototype is NOT the page's. The
+  // prototype overrides below must patch the PAGE realm's Element
+  // or the page's own scroll calls would slip past them — use
+  // unsafeWindow when present.
   const PageElement =
     (typeof unsafeWindow !== 'undefined' && unsafeWindow.Element) || Element;
-  let pin = null; // {el, top, until, hardUntil, anchor, raf, prevAnchor, armedAt}
-  let suppressUntil = 0; // v3.1: yield window after a jump-to-bottom click
+
+  // ==================================================================
+  // v3.37 — THE SCROLL LAYER, REBUILT AS ONE MODEL (Robert, Dec 21,
+  // 2026, three directives in one sitting):
+  //
+  //   "userscript still has weird jumping to message behavior when
+  //    pgup/dwn, can you override its scrolling/positioning entirely
+  //    and make it so it ONLY ever recalcs positions/moves on user
+  //    scroll or user pgdn/up and capture pgdn/up globally in page
+  //    and apply recalc movement yourself to make it rock solid"
+  //   "capture mousewheel globaly and apply calc yourself"
+  //   "but mousewheel on sidechat list applies there normally?"
+  //   "Keep position-holding — only destination jumps need my tap"
+  //
+  // THE MODEL (three rules, in force order — rule 1 wins every
+  // conflict):
+  //
+  // RULE 1 — USER INPUT MOVES THE VIEW, THROUGH THIS SCRIPT'S CALC
+  // ONLY. Wheel and PageUp/PageDown are captured globally (capture
+  // phase, at the window) and the native/app movement is suppressed
+  // (preventDefault + stopPropagation); the script computes the
+  // movement from the conversation scroller's real geometry and
+  // applies it in ONE scrollTop assignment — one event, one move,
+  // no animation, no inertia stacking, no second mover. Wheel:
+  // deltaY respected as-is in pixel mode, line mode multiplied by
+  // the scroller's line height, page mode by its clientHeight.
+  // PgUp/PgDn: exactly one clientHeight per press. Scrollbar drags
+  // and touch scrolls cannot be captured — they stay native and
+  // are NEVER fought; the hold (rule 2) attributes their scroll
+  // events to the user and re-bases on them.
+  //
+  // SCOPING (the sidechat-list rule): the capture engages ONLY
+  // when the event's scrollable ancestry resolves to the
+  // conversation scroller. Over any other scrollable region — the
+  // sidebar chat list above all, but also panels, menus, dialogs,
+  // text inputs, any nested scroller (a code block inside a
+  // message included) — the event passes through completely
+  // untouched: no capture, no preventDefault, no script movement,
+  // that region scrolls natively as it always did. Same for keys:
+  // PgUp/PgDn apply to the conversation only when focus is not
+  // inside another scroller or an input/composer where the keys
+  // belong to that control (in the composer they now behave
+  // natively, exactly like the sidechat list — that is the Dec 21
+  // 03:55 scoping, and it supersedes the v3.33 no-exemption stance,
+  // which was about the pin fighting keys, a mechanism that no
+  // longer exists).
+  //
+  // RULE 2 — POSITION-HOLDING IS DEFENSIVE ONLY. The position the
+  // user is at (exact pixels, per the v3.34 ruling — never an
+  // element, never a message top) is held against the APP: when a
+  // scroll of the conversation scroller is attributable to neither
+  // the user (rule 1, scrollbar/touch within their grace) nor an
+  // authorized destination (rule 3), it is restored synchronously
+  // in the capture-phase scroll listener, and the app's
+  // programmatic scrollTo / scrollBy / scrollIntoView against the
+  // conversation scroller are swallowed by the prototype overrides
+  // below. Holding never initiates a destination of its own, and
+  // it re-bases the instant the user moves — a held position can
+  // never snap him back from anywhere he chose to go. If the held
+  // position is the bottom, holding means staying glued to the
+  // bottom as content grows (following the reply is the position
+  // he chose), never dragging him down from somewhere above it.
+  //
+  // RULE 3 — DESTINATION JUMPS ARE TAP-GATED. A programmatic jump
+  // to a specific destination (the app's jump-to-latest, a
+  // jump-to-message or quoted-reply navigation, a "new messages"
+  // pill) takes effect only when Robert's own tap/click stands
+  // behind it: a trusted click on a bottom/latest/new-messages
+  // control, on a choice control, or on any link/button inside the
+  // conversation opens a short authorization window (DEST_MS)
+  // during which the overrides stand down and the landing re-bases
+  // the hold. The script's OWN jump controls (the toolbox's ↩ / ⬇
+  // / Review jumps) land through this module's exposed land() —
+  // they are taps by construction. An app-initiated destination
+  // jump with no tap behind it is app movement under rule 2 and
+  // is held off.
+  //
+  // WHAT WAS REMOVED (the whole v2.0–v3.36 pin apparatus): the
+  // send/Enter/submit/choice-armed pin and its rAF hold loop, the
+  // activity-extended hold windows and 120 s cap, the anchor
+  // capture + text-hash re-find (a scroll position is never
+  // computed from an element again — the last anchor-derived path
+  // died with it), the save-point highlight + scrollbar rail +
+  // jumpToSavePoint, the arrival guard (lastRead tracking, the
+  // +350 ms deferred check and the v3.33 2.6 s arrival watch with
+  // its timers), the pin MutationObserver that restored on DOM
+  // change, the momentum grace, and the SCROLL_KEYS pin-release
+  // handler. Every one of those either moved the view on a timer
+  // or an observer, or decided a position from something other
+  // than the user's own input — the two things tonight's model
+  // forbids. There are NO timers, NO observers and NO animation
+  // frames anywhere in this module: positions change only inside
+  // event handlers (wheel / key / scroll / click / touch / mouse).
+  //
+  // HONEST LIMITS: (a) a native scroll that lands within
+  // USER_GRACE_MS after a genuine user gesture in the chat is
+  // attributed to the user — an app scroll that happens to land
+  // inside that window is held to the user's new position, not the
+  // old one; that is the price of never fighting him, and it is
+  // paid deliberately. (b) The destination window is a heuristic:
+  // for DEST_MS after a qualifying tap, app movement is treated
+  // as the tapped destination landing. (c) Identification of the
+  // conversation scroller is the composer-anchored heuristic this
+  // script has used since v3.9 (a copy of the toolbox's, kept
+  // local for the same reason as before); when no conversation is
+  // open the module is inert.
+  // ==================================================================
+
   // v3.6: storage access itself can THROW in some browser profiles
-  // (Edge with storage blocked for the origin raises "Access to
-  // storage is not allowed from this context" on any localStorage
-  // touch). Through v3.5 the boot read below was unguarded, so that
-  // throw aborted this whole block at startup. All localStorage use
-  // in this block now goes through these shims; a blocked store just
-  // means the toggle doesn't persist.
+  // (Edge with storage blocked for the origin). All localStorage
+  // use in this block goes through these shims; a blocked store
+  // just means the toggle doesn't persist.
   const storeGet = k => {
     try { return localStorage.getItem(k); } catch (e) { return null; }
   };
   const storeSet = (k, v) => {
     try { localStorage.setItem(k, v); } catch (e) { /* non-fatal */ }
   };
+  // The on/off switch keeps the v3.0-era key (and Alt+P) so an
+  // existing setting carries over: OFF means the whole layer —
+  // capture, hold, overrides — stands down and the page is native.
   let enabled = storeGet('museScrollPin') !== 'off';
-  const BOTTOM_PX = 80;
-  // v3.3: the hold used to be a flat 1200 ms (through v3.2) — shorter
-  // than the gap between clicking send and the app scrolling when the
-  // reply starts, so a slightly delayed post-send scroll landed after
-  // the pin had already expired and the view jumped to the bottom. The
-  // pin now holds for PIN_BASE_MS, and post-send activity in the
-  // scroller (DOM mutations, blocked programmatic scrolls) extends it,
-  // up to a hard cap. Deliberate scroll gestures still release it at
-  // once (wheel / touchmove / scrollbar drag / jump-to-bottom click).
-  const PIN_BASE_MS = 4000;
-  const PIN_EXTEND_MS = 4000;
-  const PIN_MAX_MS = 120000;
 
-  const scroller = () => {
-    let best = null, area = 0;
-    document.querySelectorAll('div, main, section').forEach(el => {
-      const s = getComputedStyle(el);
-      if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
-          el.scrollHeight > el.clientHeight + 50) {
-        // v3.15: an open panel must never win this pick. Our own
-        // panels are marked data-muse-ui, and overlay panels are
-        // position:fixed — through v3.14 a big open panel could
-        // beat the chat scroller on area, so the pin armed on the
-        // PANEL and the chat jumped to the bottom on send
-        // (Robert's report, Dec 18). Panels are never the chat.
-        if (el.closest && el.closest('[data-muse-ui]')) return;
-        if (s.position === 'fixed') return;
+  const BOTTOM_PX = 80;       // "at the bottom" band (unchanged)
+  const USER_GRACE_MS = 900;  // native-scroll attribution window
+  const DEST_MS = 2500;       // tap-authorized destination window
+
+  // ---- the conversation scroller --------------------------------
+  // Composer-anchored identification (the v3.9 algorithm, copied
+  // from the toolbox block as the pin block copied its own before
+  // it): the sidebar never contains the composer, so anchoring on
+  // it excludes the sidebar by construction.
+  const findComposerEl = () => {
+    const cands = [...document.querySelectorAll(
+      'textarea, [contenteditable="true"], [contenteditable=""]')]
+      .filter(el => !el.closest('[data-muse-ui],[data-muse-bc-ui]') &&
+                    el.getClientRects().length > 0);
+    if (!cands.length) return null;
+    cands.sort((a, b) => b.getBoundingClientRect().bottom -
+                         a.getBoundingClientRect().bottom);
+    return cands[0];
+  };
+  const styleScrollable = el => {
+    if (el.closest && el.closest('[data-muse-ui],[data-muse-bc-ui]'))
+      return false;
+    const s = getComputedStyle(el);
+    return s.overflowY === 'auto' || s.overflowY === 'scroll';
+  };
+  const findConvScroller = () => {
+    const ed = composerEl();
+    if (!ed) return null;
+    const navLike = el =>
+      el.querySelectorAll('a[href*="/chat/"]').length >= 3;
+    let node = ed.parentElement;
+    for (let depth = 0; node && depth < 12; depth++,
+         node = node.parentElement) {
+      const pool = [];
+      if (styleScrollable(node)) pool.push(node);
+      node.querySelectorAll('div, main, section').forEach(el => {
+        if (styleScrollable(el)) pool.push(el);
+      });
+      if (!pool.length) continue;
+      const plain = pool.filter(el => !navLike(el));
+      const cands = plain.length ? plain : pool;
+      const over = cands.filter(el =>
+        el.scrollHeight > el.clientHeight + 50);
+      const pick = over.length ? over : cands;
+      let best = null, area = 0;
+      pick.forEach(el => {
         const a = el.clientWidth * el.clientHeight;
         if (a > area) { area = a; best = el; }
-      }
-    });
-    return best;
-  };
-
-  const nearBottom = el =>
-    el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_PX;
-
-  const unpin = () => {
-    if (!pin) return;
-    const p = pin;
-    // v3.6: release the state FIRST. Through v3.5, pin was nulled only
-    // after the visual cleanup ran — a throw in the v3.5 save-point
-    // visuals would have left a zombie pin whose scroll overrides keep
-    // swallowing the app's scrolls (which reads exactly as "the
-    // bottom button does nothing"). State first, visuals second, and
-    // the visuals are individually guarded.
-    pin = null;
-    if (p.raf) cancelAnimationFrame(p.raf);
-    if (p.el && p.el.isConnected)
-      p.el.style.overflowAnchor = p.prevAnchor || '';
-    // v3.5: every release path funnels through here — deliberate scroll
-    // gesture, jump-to-bottom, Alt+P toggle, expiry — so the save-point
-    // visuals clear here too.
-    try { clearPinHighlight(); } catch (e) { /* visuals only */ }
-    try { removePinRail(); } catch (e) { /* visuals only */ }
-  };
-
-  // Re-assert the pinned position every animation frame. rAF callbacks run
-  // before the frame's paint, so a scroll the page performed since the last
-  // frame is undone before that frame can ever be shown — no visible
-  // excursion to the bottom (this is what v2.0's MutationObserver-only
-  // restore could not guarantee: a bare programmatic scroll fires no childList
-  // mutation, so the old restore waited for the next DOM change and the
-  // bottom position painted first).
-  // v3.3: post-send activity (the new exchange rendering, the reply
-  // streaming in, a blocked programmatic scroll) pushes the hold window
-  // forward, so the pin lives until the app is done moving things —
-  // never past the hard cap from the original send.
-  const noteActivity = () => {
-    if (!pin) return;
-    const t = Date.now() + PIN_EXTEND_MS;
-    if (t > pin.until) pin.until = Math.min(t, pin.hardUntil);
-  };
-
-  // v3.3: remember WHAT is at the top of the viewport, not just the raw
-  // scrollTop — if the app re-renders or inserts content, the anchor
-  // element's offset is the position the user is actually reading.
-  // v3.34: that is now a VISUALS-ONLY role (highlight + rail tick).
-  // The held scroll position is pin.top, exact — see restorePin.
-  const captureAnchor = el => {
-    try {
-      let node = el;
-      while (node.children.length === 1 && node.firstElementChild)
-        node = node.firstElementChild;
-      const sr = el.getBoundingClientRect();
-      const kids = [...node.children];
-      for (let i = 0; i < kids.length; i++) {
-        const r = kids[i].getBoundingClientRect();
-        if (r.height > 0 && r.bottom > sr.top + 1)
-          // v3.5: hash + index ride along so the anchor can be
-          // re-found (or honestly dropped) after an app re-render —
-          // see findAnchorByKey in the save-point section below.
-          return { el: kids[i], offset: r.top - sr.top,
-                   hash: fnv1a(pinTextOf(kids[i]).slice(0, 1200)),
-                   index: i };
-      }
-    } catch (e) { /* fall through: scrollTop pinning still applies */ }
+      });
+      return best;
+    }
     return null;
   };
 
-  // v3.34 (Robert, Dec 21): restores are the EXACT scrollTop, pixel
-  // for pixel — never element-relative. Through v3.33 restorePin's
-  // anchor branch recomputed the held position from the anchor
-  // MESSAGE's rect: the anchor is by construction the message at the
-  // top of the viewport, so the hold maintained that message's
-  // captured offset (offset ~0 = literally "top of that message"),
-  // and after an app re-render the re-found anchor (findAnchorByKey
-  // keeps the old offset on the replacement element) dragged the
-  // view back into alignment with the message — a snap to a message
-  // boundary from machinery that was supposed to hold still. The
-  // anchor now serves ONLY the visuals (highlight + rail tick); no
-  // scroll position is ever derived from an element again. Trade,
-  // stated plainly: if the app inserts content above the reading
-  // position mid-hold, the pin now keeps the pixel position, not the
-  // same text on screen — exact pixels are what Robert ruled.
-  const restorePin = () => {
-    if (!pin || !pin.el.isConnected) return;
-    if (pin.el.scrollTop !== pin.top) pin.el.scrollTop = pin.top;
-  };
+  let csCache = null;      // the defended scroller element
+  let csPrevAnchor = '';   // its overflow-anchor value before ours
+  let holdTop = 0;         // the defended position (exact pixels)
+  let holdAtBottom = false;
+  const nearBottom = el =>
+    el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_PX;
+  const maxTop = el => Math.max(0, el.scrollHeight - el.clientHeight);
+  const clampTop = (el, v) => Math.min(maxTop(el), Math.max(0, v));
 
-  const pinDisplaced = () => {
-    if (!pin || !pin.el.isConnected) return false;
-    return pin.el.scrollTop !== pin.top;
+  // Adopt a scroller: the defended position becomes wherever it
+  // already is — adoption NEVER moves the view.
+  const adoptScroller = el => {
+    if (csCache && csCache !== el && csCache.isConnected)
+      csCache.style.overflowAnchor = csPrevAnchor || '';
+    csCache = el;
+    csPrevAnchor = el.style.overflowAnchor || '';
+    // The browser's own scroll anchoring stands down on the chat
+    // scroller while this layer holds it: two anchors correcting
+    // the same position is exactly the old fighting. The script's
+    // pixel hold is the only anchor now (the v3.34 trade, kept).
+    if (enabled) el.style.overflowAnchor = 'none';
+    holdTop = el.scrollTop;
+    holdAtBottom = nearBottom(el);
   };
-
-  const holdFrame = () => {
-    if (!pin) return;
-    if (Date.now() >= pin.until) { unpin(); return; }
-    if (!pin.el.isConnected) {
-      const el = scroller();
-      if (el) {
-        pin.el = el;
-        pin.anchor = null; // the anchor belonged to the old tree
-        // v3.5: no anchor, no highlight. v3.6: guarded — a visual
-        // fault must never kill the hold loop.
-        try { syncPinHighlight(); } catch (e) { /* visuals only */ }
-        pin.prevAnchor = el.style.overflowAnchor;
-        el.style.overflowAnchor = 'none';
-      }
-    }
-    if (pin.el.isConnected) restorePin();
-    // v3.5: per-frame, so the tick tracks everything. v3.6: guarded —
-    // if the rail update ever threw, the rAF chain below would never
-    // be re-registered and the pin would freeze mid-hold.
-    try { updatePinRail(); } catch (e) { /* visuals only */ }
-    pin.raf = requestAnimationFrame(holdFrame);
-  };
-
-  const armPin = () => {
-    if (!enabled) return;
-    if (Date.now() < suppressUntil) return; // v3.1: user just asked for bottom
-    const el = scroller();
-    if (!el || nearBottom(el)) return; // at the bottom: let it follow the reply
-    if (pin && pin.el !== el) unpin();
-    const now = Date.now();
-    if (!pin) {
-      pin = { el, top: el.scrollTop, until: now + PIN_BASE_MS,
-              hardUntil: now + PIN_MAX_MS, raf: 0, armedAt: now,
-              anchor: captureAnchor(el),
-              prevAnchor: el.style.overflowAnchor };
-      // Neutralize the browser's own scroll anchoring on the chat scroller
-      // while pinned, so it can't shift the position as content streams in.
-      el.style.overflowAnchor = 'none';
-      pin.raf = requestAnimationFrame(holdFrame);
-    } else {
-      // v3.29 (Robert, Dec 20): a re-arm must NOT re-capture the
-      // position. Through v3.28 it did (pin.top = el.scrollTop), so a
-      // second Enter landing mid-jump — while the app's post-send
-      // scroll-to-bottom was dragging the view down between hold
-      // frames — re-anchored the pin at the dragged-to position and
-      // the pin then faithfully held him at the bottom ("double enter
-      // snapped to bottom"). A live pin's position is by definition
-      // the position being held: every deliberate gesture releases
-      // the pin first (wheel/touchmove/jump-to-bottom all unpin), so
-      // a re-arm can only ever capture app drag, never user intent.
-      // Extend the hold and restart the momentum grace; keep the
-      // originally armed top + anchor.
-      pin.armedAt = now; // v3.24: a re-arm restarts the momentum grace
-      if (now + PIN_BASE_MS > pin.until) pin.until = now + PIN_BASE_MS;
-    }
-    // v3.5: (re)point the highlight + rail at the — possibly new —
-    // anchor. On a refresh this is what makes the highlight follow a
-    // re-anchor. v3.6: guarded as a unit — armPin runs inside the
-    // document click handler chain, and a visualization fault must
-    // never propagate into (or out of) it.
-    try { syncPinHighlight(); updatePinRail(); }
-    catch (e) { /* visuals only */ }
-  };
-
-  // v3.24: hold the reading position when a NEW MESSAGE ARRIVES while
-  // Robert is scrolled up reading. Through v3.23 the pin only armed on
-  // OUTGOING actions (send click, Enter, submit, choice click) -- an
-  // incoming message (a reply landing, a background handoff arriving)
-  // found no pin armed, the app scrolled to the bottom, and nothing
-  // restored him (Robert's report, Dec 19: "jumped to bottom new
-  // message didn't go back up to top"). Calling armPin() when the
-  // mutation fires would be too late: the app may already have
-  // scrolled, so armPin would capture the BOTTOM as the position to
-  // hold. Instead the reading position is tracked continuously while
-  // he reads, and the mutation observer (below) arms a pin FROM that
-  // remembered position when an arrival displaces the view.
-  let lastRead = null; // {el, top, anchor, at} -- pre-arrival position
-  let lastReadTimer = 0;
-  // While an arrival is landing, the app's own scroll-to-bottom must
-  // not be recorded as a new reading position: in-scroller mutations
-  // freeze tracking briefly (the observer sets this), and a deferred
-  // check (scheduleArrivalCheck) arms the hold once the app's scroll
-  // has actually happened -- a single short reply may produce only
-  // one mutation batch, fired BEFORE the app scrolls.
-  let arrivalGuardUntil = 0;
-  let arrivalCheckTimer = 0;
-  const noteReadPos = () => {
-    if (pin) return; // the pin itself is the position while it holds
-    if (Date.now() < arrivalGuardUntil) return; // arrival still landing
-    if (Date.now() < suppressUntil) { lastRead = null; return; }
-    const el = scroller();
-    if (!el) return;
-    if (nearBottom(el)) { lastRead = null; return; } // following the reply: no hold
-    lastRead = { el, top: el.scrollTop, anchor: captureAnchor(el),
-                 at: Date.now() };
-  };
-  const noteReadPosThrottled = () => {
-    const now = Date.now();
-    if (now - lastReadTimer < 150) return;
-    lastReadTimer = now;
-    noteReadPos();
-  };
-  // Arm a pin from the remembered reading position. NOT armPin():
-  // that would re-capture whatever position the app has already
-  // moved to -- the bottom -- and hold him there instead.
-  const armPinFromLastRead = () => {
-    if (!enabled || pin || !lastRead) return;
-    if (Date.now() < suppressUntil) return;
-    if (Date.now() - lastRead.at > 10 * 60 * 1000) return; // stale
-    const el = lastRead.el;
-    if (!el.isConnected) { lastRead = null; return; }
-    const now = Date.now();
-    pin = { el, top: lastRead.top, until: now + PIN_BASE_MS,
-            hardUntil: now + PIN_MAX_MS, raf: 0, armedAt: now,
-            anchor: lastRead.anchor,
-            prevAnchor: el.style.overflowAnchor };
-    el.style.overflowAnchor = 'none';
-    pin.raf = requestAnimationFrame(holdFrame);
-    try { syncPinHighlight(); updatePinRail(); }
-    catch (e) { /* visuals only */ }
-  };
-  // v3.33: the deferred check is now a WATCH, re-checking every
-  // 350 ms for ~2.6 s after the arrival batch. Through v3.32 the
-  // single +350 ms check missed the app autoscroll of a single
-  // short incoming message that landed later than the check and
-  // produced no second mutation to re-trigger the guard — the app
-  // dragged him to the bottom and nothing ever restored him
-  // (Robert, Dec 20: "it just jumped to the bottom on its own and
-  // lost my place"). Position tracking stays frozen for the whole
-  // watch, so the app's own scroll can't be recorded as his new
-  // position mid-watch. Any move of HIS cancels the watch: wheel,
-  // touch, scrollbar press and navigation keys all clear lastRead,
-  // and every tick re-tests it. What the watch does when it fires
-  // is not a jump: it restores the exact position he was already
-  // reading at, undoing the app's displacement.
-  let arrivalWatchUntil = 0;
-  const scheduleArrivalCheck = () => {
-    arrivalWatchUntil = Date.now() + 2600;
-    arrivalGuardUntil = Math.max(arrivalGuardUntil,
-                                 Date.now() + 2600);
-    if (arrivalCheckTimer) return;
-    const tick = () => {
-      arrivalCheckTimer = 0;
-      if (pin || !lastRead) return;
-      if (!enabled || Date.now() < suppressUntil) return;
-      if (Date.now() - lastRead.at > 10 * 60 * 1000) return; // stale
-      if (lastRead.el.isConnected &&
-          lastRead.el.scrollTop > lastRead.top + 40) {
-        armPinFromLastRead();
-        if (pin) restorePin();
-        return;
-      }
-      if (Date.now() < arrivalWatchUntil)
-        arrivalCheckTimer = setTimeout(tick, 350);
-    };
-    arrivalCheckTimer = setTimeout(tick, 350);
-  };
-
-  // ---- save-point visualization (v3.5) --------------------------------
-  // Robert asked for BOTH views of the pin's anchor: the saved-at
-  // message highlighted in the conversation, and a tick on the
-  // scrollbar showing where the save point sits in the whole chat.
-  // Native scrollbars can't carry markers, so the tick rides a thin
-  // overlay rail fixed to the scroller's right edge; clicking the tick
-  // jumps back to the save point. Both visuals exist only while a pin
-  // is active — every release path funnels through unpin(), which
-  // clears the highlight and removes the rail.
-  //
-  // Anchor identity mirrors the toolbox's scheme (fnv1a of normalized
-  // text + index among the container's message blocks) with a local
-  // copy — the toolbox's is closure-private, and this block already
-  // keeps its own copy of the scroller heuristic for the same reason.
-  const pinTextOf = el => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: n => n.parentElement &&
-        n.parentElement.closest('[data-muse-ui]')
-        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
-    });
-    let out = '';
-    while (walker.nextNode()) out += walker.currentNode.nodeValue + ' ';
-    return out.replace(/\s+/g, ' ').trim();
-  };
-  const fnv1a = str => {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 0x01000193);
-    }
-    return (h >>> 0).toString(36);
-  };
-
-  // After an app re-render replaces the anchor element: same index +
-  // same text hash wins; if the index shifted, a UNIQUE text match in
-  // the container wins. No match, or an ambiguous one, returns null —
-  // the highlight is dropped rather than risk marking the wrong
-  // message (the pin itself keeps holding by scrollTop).
-  const findAnchorByKey = anchor => {
-    if (!anchor || !pin || !pin.el || !pin.el.isConnected) return null;
-    try {
-      let node = pin.el;
-      while (node.children.length === 1 && node.firstElementChild)
-        node = node.firstElementChild;
-      const kids = [...node.children];
-      const atIndex = kids[anchor.index];
-      if (atIndex &&
-          fnv1a(pinTextOf(atIndex).slice(0, 1200)) === anchor.hash)
-        return atIndex;
-      let found = null;
-      for (const child of kids) {
-        if (fnv1a(pinTextOf(child).slice(0, 1200)) === anchor.hash) {
-          if (found) return null; // ambiguous
-          found = child;
-        }
-      }
+  const convScroller = () => {
+    if (csCache && csCache.isConnected && styleScrollable(csCache))
+      return csCache;
+    const found = findConvScroller();
+    if (found) {
+      if (found !== csCache) adoptScroller(found);
       return found;
-    } catch (e) { return null; }
-  };
-
-  const pinStyle = document.createElement('style');
-  pinStyle.textContent =
-    // Blue outline + tint, deliberately unlike the dwell heat
-    // bar's warm edge (v3.31): outline/background don't fight the
-    // heat bar when a message carries both.
-    '.muse-pin-anchor{outline:2px solid rgba(138,180,248,.8) !important;' +
-      'outline-offset:-2px;background:rgba(138,180,248,.09)}' +
-    '.muse-pin-rail{position:fixed;width:6px;z-index:99997;' +
-      'background:rgba(128,128,128,.18);border-radius:3px;' +
-      'pointer-events:none}' +
-    '.muse-pin-tick{position:absolute;left:-2px;width:10px;height:18px;' +
-      'border-radius:5px;background:#8ab4f8;cursor:pointer;' +
-      'pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.4)}';
-  document.documentElement.appendChild(pinStyle);
-
-  let pinHlEl = null; // the element currently carrying the highlight
-  const clearPinHighlight = () => {
-    if (pinHlEl) {
-      pinHlEl.classList.remove('muse-pin-anchor');
-      pinHlEl = null;
     }
-  };
-  const syncPinHighlight = () => {
-    const want = pin && pin.anchor && pin.anchor.el &&
-      pin.anchor.el.isConnected ? pin.anchor.el : null;
-    if (pinHlEl === want) return;
-    clearPinHighlight();
-    pinHlEl = want;
-    if (pinHlEl) pinHlEl.classList.add('muse-pin-anchor');
+    if (csCache && !csCache.isConnected) csCache = null;
+    return csCache && csCache.isConnected ? csCache : null;
   };
 
-  let pinRail = null, pinTick = null;
-  const removePinRail = () => {
-    if (pinRail) { pinRail.remove(); pinRail = null; pinTick = null; }
+  // ---- movement: the single script-owned path --------------------
+  // Every script-applied move of the conversation — wheel step,
+  // page step, toolbox jump landing — goes through applyMove:
+  // one clamped assignment, then the hold re-bases on the landed
+  // value (read back, because the browser clamps too).
+  const applyMove = (el, top) => {
+    el.scrollTop = clampTop(el, top);
+    if (csCache !== el) adoptScroller(el);
+    holdTop = el.scrollTop;
+    holdAtBottom = nearBottom(el);
   };
-  const ensurePinRail = () => {
-    if (pinRail) return;
-    pinRail = document.createElement('div');
-    pinRail.className = 'muse-pin-rail';
-    pinRail.setAttribute('data-muse-ui', 'pin-rail');
-    pinTick = document.createElement('div');
-    pinTick.className = 'muse-pin-tick';
-    pinTick.title = 'Jump back to the save point';
-    pinTick.setAttribute('data-muse-ui', 'pin-tick');
-    pinTick.addEventListener('click', jumpToSavePoint);
-    pinRail.appendChild(pinTick);
-    document.body.appendChild(pinRail);
+
+  let lastUserAt = 0;   // last genuine user-input timestamp
+  let destUntil = 0;    // tap-authorized destination window expiry
+  let dragScroll = false; // scrollbar drag in progress
+  const noteUser = () => { lastUserAt = Date.now(); };
+  const userAttributed = () =>
+    dragScroll || Date.now() - lastUserAt <= USER_GRACE_MS ||
+    Date.now() < destUntil;
+
+  // ---- event scoping (the sidechat-list rule) --------------------
+  const PASS = { pass: true }; // sentinel: leave the event alone
+  const elScrollable = el => {
+    if (!el || el.nodeType !== 1) return false;
+    if (el === document.body || el === document.documentElement)
+      return false;
+    if (el.scrollHeight <= el.clientHeight + 1) return false;
+    const s = getComputedStyle(el);
+    if (s.overflowY === 'auto' || s.overflowY === 'scroll') return true;
+    // Textareas and editables scroll internally even where the
+    // computed overflow reports otherwise.
+    if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+    return false;
   };
-  // Runs every frame while pinned (from holdFrame), so scroll, resize
-  // and content growth are all tracked without separate listeners.
-  const updatePinRail = () => {
-    if (!pin) { removePinRail(); return; }
-    const el = pin.el;
-    if (!el || !el.isConnected) return;
-    ensurePinRail();
-    const sr = el.getBoundingClientRect();
-    if (sr.width === 0 || sr.height === 0) {
-      pinRail.style.display = 'none';
+  // The composer element, cached (findConvScroller and the
+  // scoping walk both need it; revalidated by connectedness).
+  let composerCache = null;
+  const composerEl = () => {
+    if (composerCache && composerCache.isConnected) return composerCache;
+    composerCache = findComposerEl();
+    return composerCache;
+  };
+  // Walk the event target's ancestry: the first scrollable element
+  // is the region the event belongs to. Our own UI and dialogs pass
+  // unconditionally, and so does the sidebar chat-list region — an
+  // ancestor holding many chat links that does NOT contain the
+  // composer (the conversation column contains the composer, so
+  // the walk can never mistake the page body for the sidebar).
+  // Returns the owning element, PASS, or null when no scrollable
+  // ancestor exists — the non-scrollable page areas that resolve
+  // to the conversation.
+  const resolveTarget = target => {
+    if (!target) return null;
+    const el0 = target.nodeType === 3 ? target.parentElement : target;
+    if (!el0 || !el0.closest) return null;
+    if (el0.closest('[data-muse-ui],[data-muse-bc-ui]')) return PASS;
+    if (el0.closest('[role="dialog"],[aria-modal="true"]')) return PASS;
+    const ed = composerEl();
+    let node = el0;
+    while (node && node !== document.documentElement) {
+      if (elScrollable(node)) return node;
+      if (node.querySelectorAll &&
+          !(ed && node.contains(ed)) &&
+          node.querySelectorAll('a[href*="/chat/"]').length >= 3)
+        return PASS; // the sidebar chat-list region
+      node = node.parentElement;
+    }
+    return null;
+  };
+  // Keys belong to a control when focus sits in another scroller
+  // or in an input/composer outside the conversation (Dec 21
+  // 03:55 scoping). An editable INSIDE the conversation that does
+  // not itself overflow does not claim the keys.
+  const keyContextPasses = target => {
+    if (!target || !target.closest) return false;
+    if (target.closest('[data-muse-ui],[data-muse-bc-ui]')) return true;
+    if (target.closest('[role="dialog"],[aria-modal="true"]'))
+      return true;
+    const ed = target.closest(
+      'input, textarea, select, [contenteditable]');
+    if (ed) {
+      const cs = convScroller();
+      if (!cs || !cs.contains(ed)) return true;
+      return elScrollable(ed);
+    }
+    const t = resolveTarget(target);
+    if (t === PASS) return true;
+    if (!t) return false;
+    const cs = convScroller();
+    return t !== cs;
+  };
+
+  const linePx = el => {
+    try {
+      const s = getComputedStyle(el);
+      const lh = parseFloat(s.lineHeight);
+      if (lh > 0) return lh;
+      const fs = parseFloat(s.fontSize);
+      if (fs > 0) return fs * 1.2;
+    } catch (e) { /* fall through */ }
+    return 16;
+  };
+
+  // ---- rule 1: wheel ----------------------------------------------
+  window.addEventListener('wheel', e => {
+    if (!enabled || !e.isTrusted || e.ctrlKey) return;
+    if (!e.deltaY) return; // horizontal-only: not ours to move
+    const t = resolveTarget(e.target);
+    if (t === PASS) return;
+    const cs = convScroller();
+    if (!cs) return;
+    if (t && t !== cs) return; // another scroller: native, untouched
+    e.preventDefault();
+    e.stopPropagation();
+    let d = e.deltaY;
+    if (e.deltaMode === 1) d *= linePx(cs);        // lines -> pixels
+    else if (e.deltaMode === 2) d *= cs.clientHeight; // pages
+    if (!d) return;
+    applyMove(cs, cs.scrollTop + d);
+    noteUser();
+  }, { capture: true, passive: false });
+
+  // ---- rule 1: PageUp / PageDown (+ gesture marking) --------------
+  const NAV_KEYS = ['Home', 'End', ' ', 'Spacebar',
+                    'ArrowUp', 'ArrowDown'];
+  window.addEventListener('keydown', e => {
+    if (e.altKey && e.key && e.key.toLowerCase() === 'p') {
+      setEnabled(!enabled);
       return;
     }
-    pinRail.style.display = 'block';
-    pinRail.style.left = (sr.right - 9) + 'px';
-    pinRail.style.top = sr.top + 'px';
-    pinRail.style.height = sr.height + 'px';
-    // The save point as a fraction of the total scroll height: the
-    // anchored message's content offset when there is an anchor, the
-    // pinned scrollTop when there isn't.
-    let frac;
-    if (pin.anchor && pin.anchor.el.isConnected) {
-      const r = pin.anchor.el.getBoundingClientRect();
-      frac = (r.top - sr.top + el.scrollTop) /
-             Math.max(1, el.scrollHeight);
-    } else {
-      frac = pin.top / Math.max(1, el.scrollHeight);
-    }
-    frac = Math.min(1, Math.max(0, frac));
-    pinTick.style.top =
-      Math.round(frac * Math.max(0, sr.height - 18)) + 'px';
-  };
-  // Click the tick: jump back to the save point. Releases the pin the
-  // same way the toolbox's jumps do — a synthetic wheel goes through
-  // the pin's own gesture-release path — then a direct scrollTop
-  // assignment (which the pin's overrides could not block anyway).
-  const jumpToSavePoint = () => {
-    if (!pin) return;
-    const el = pin.el;
-    if (!el || !el.isConnected) { unpin(); return; }
-    // v3.34: the save point is the exact pinned scrollTop — never
-    // an anchor-element computation (see restorePin).
-    const target = pin.top;
-    document.dispatchEvent(new WheelEvent('wheel'));
-    unpin(); // no-op if the wheel listener already released it
-    el.scrollTop = target;
-  };
-
-  document.addEventListener('keydown', e => {
-    if (e.altKey && e.key.toLowerCase() === 'p') {
-      enabled = !enabled;
-      storeSet('museScrollPin', enabled ? 'on' : 'off');
-      if (!enabled) unpin();
-      toast('scroll-pin: ' + (enabled ? 'ON' : 'OFF'));
+    if (!enabled || !e.isTrusted) return;
+    if (e.key === 'PageDown' || e.key === 'PageUp') {
+      if (keyContextPasses(e.target)) return;
+      const cs = convScroller();
+      if (!cs) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = cs.clientHeight; // one page, from the geometry
+      applyMove(cs, cs.scrollTop +
+        (e.key === 'PageDown' ? step : -step));
+      noteUser();
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey &&
-        e.target.closest('[contenteditable], textarea')) armPin();
+    // Home/End/space/arrows are never intercepted (their native
+    // scroll is the user's); the keydown only marks the gesture so
+    // the hold attributes the scroll that follows to him.
+    if (NAV_KEYS.indexOf(e.key) !== -1 && !keyContextPasses(e.target))
+      noteUser();
   }, true);
-  // v3.31 (Robert, Dec 20): keyboard scrolling releases the pin.
-  // Through v3.30 the only release paths were wheel / touchmove /
-  // scrollbar drag / jump-to-bottom click — PageUp, PageDown, Home,
-  // End, space and the arrow keys never released it, so while a pin
-  // was armed the capture-phase scroll listener restored the
-  // pinned position against every keyboard scroll AND counted the
-  // displacement as activity that extended the hold (up to the
-  // 120 s cap): "very hard to pgdn pgup". A key scroll is
-  // unambiguous deliberate intent — no momentum grace applies to
-  // keys.
-  // v3.33 (Robert, Dec 20, live-testing v3.32): the v3.31 handler
-  // exempted keys whose target sat inside an editable field — and
-  // in this app keyboard focus normally LIVES in the composer, so
-  // the exemption swallowed nearly every real PgUp/PgDn: the pin
-  // never released and ate the scroll ("pgup/pgdn not do
-  // anything"). The exemption is GONE. Robert's rule is absolute:
-  // a navigation key is never prevented, intercepted, or
-  // counteracted — when a feature conflicts with one, the feature
-  // loses. This handler only ever RELEASES things (the pin, and
-  // the arrival guard's remembered position); it never calls
-  // preventDefault or stopPropagation, and releasing early on a
-  // caret key is harmless: the pin exists to fight the app's
-  // scrolls, not his keys.
-  const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End', ' ',
-    'Spacebar', 'ArrowUp', 'ArrowDown'];
-  document.addEventListener('keydown', e => {
-    if (SCROLL_KEYS.indexOf(e.key) === -1) return;
-    lastRead = null; // a keyboard scroll is a user move, like wheel
-    if (pin) unpin();
+
+  // ---- rule 1 (native half): scrollbar + touch are never fought --
+  window.addEventListener('mousedown', e => {
+    if (!enabled || !e.isTrusted) return;
+    const cs = convScroller();
+    if (!cs || !e.target) return;
+    if (e.target === cs) { dragScroll = true; noteUser(); }
+    else if (e.target.nodeType === 1 && cs.contains(e.target))
+      noteUser(); // a press inside the chat (selection, drags)
   }, true);
-  // The chat's own "jump to bottom" control is an explicit user intent to
-  // go to the bottom. v2.1 armed/refreshed the pin on ANY button click, so
-  // clicking that control extended the pin and its scroll was dragged
-  // straight back ("jumps then comes back"). v2.2: a click on the control
-  // releases the pin through the same unpin() path as wheel/touchmove and
-  // never arms a pin for that action.
-  // v3.1: detection widened. v3.0 only matched the word "bottom" in a
-  // <button>'s label, or one exact geometric shape. If the chat's control
-  // changed (different label, not a <button>, sticky positioning), the
-  // click fell through to the generic button handler, which ARMED the pin
-  // at the reading position — and every repeat click refreshed the pin
-  // while the pin machinery (scroll restore + scrollTo/scrollIntoView
-  // overrides) fought the jump. Net effect: jump-to-bottom "not working".
+  window.addEventListener('mouseup', () => {
+    if (dragScroll) { dragScroll = false; noteUser(); }
+  }, true);
+  ['touchstart', 'touchmove', 'touchend'].forEach(ev =>
+    window.addEventListener(ev, e => {
+      if (!enabled || !e.isTrusted) return;
+      const cs = convScroller();
+      if (cs && e.target && e.target.nodeType === 1 &&
+          cs.contains(e.target)) noteUser();
+    }, { capture: true, passive: true }));
+
+  // ---- rule 2: the defensive hold ----------------------------------
+  // A scroll of the conversation scroller that is neither the
+  // user's (rule 1 paths and their grace) nor an authorized
+  // destination (rule 3) is the app moving the view on its own:
+  // restore the defended position synchronously, in the capture
+  // phase, before the frame paints.
+  window.addEventListener('scroll', e => {
+    if (!enabled) return;
+    const el = e.target;
+    if (!el || el.nodeType !== 1) return;
+    const cs = convScroller();
+    if (!cs || el !== cs) return;
+    if (userAttributed()) {
+      holdTop = el.scrollTop;
+      holdAtBottom = nearBottom(el);
+      return;
+    }
+    if (holdAtBottom) {
+      // The defended position IS the bottom: stay glued to it as
+      // content grows; never restore upward to a stale pixel.
+      const mt = maxTop(el);
+      if (el.scrollTop !== mt) el.scrollTop = mt;
+      holdTop = mt;
+      return;
+    }
+    if (el.scrollTop !== holdTop) el.scrollTop = holdTop;
+  }, true);
+
+  // The app's programmatic scrolls against the conversation
+  // scroller are swallowed unless authorized (rules 1/3). The
+  // script itself never uses these APIs on the scroller (direct
+  // scrollTop assignment only), so nothing of ours is blocked.
+  const origScrollTo = PageElement.prototype.scrollTo;
+  PageElement.prototype.scrollTo = function (...args) {
+    if (enabled && !userAttributed() && this === convScroller())
+      return;
+    return origScrollTo.apply(this, args);
+  };
+  const origScrollBy = PageElement.prototype.scrollBy;
+  PageElement.prototype.scrollBy = function (...args) {
+    if (enabled && !userAttributed() && this === convScroller())
+      return;
+    return origScrollBy.apply(this, args);
+  };
+  const origIntoView = PageElement.prototype.scrollIntoView;
+  PageElement.prototype.scrollIntoView = function (...args) {
+    if (enabled && !userAttributed()) {
+      const cs = convScroller();
+      // contains() includes the element itself: a scrollIntoView
+      // aimed at the scroller or anything inside it would move
+      // the conversation — held off unless authorized.
+      if (cs && cs.contains(this)) return;
+    }
+    return origIntoView.apply(this, args);
+  };
+
+  // ---- rule 3: tap-gated destinations ------------------------------
+  // Detection reuses the classifiers the pin era built (ported
+  // below): a labelled bottom control, a choice control, or any
+  // link/button inside the conversation (jump-to-message links,
+  // quoted-reply navigation) — plus "new messages" pills by label
+  // wherever they float. The tap opens the window; the app's
+  // landing scroll inside it re-bases the hold (rule 2's
+  // attribution), and the overrides stand down for it.
   const BOTTOM_RE = /bottom|latest|newest|scroll down/i;
-  // v3.3: /send/ alone missed a "Submit"-labelled button entirely (and
-  // any icon-only button has no label at all) — see isSendControl.
-  const SEND_RE = /send|submit/i;
   const controlLabel = el =>
     [el.getAttribute && el.getAttribute('aria-label'),
      el.getAttribute && el.getAttribute('title'),
      el.textContent].filter(Boolean).join(' ');
-  // v3.8: shared by isBottomControl and isChoiceControl — true when
-  // the button lives in the composer bar: the first ancestor that
-  // contains the composer is a short (<=300px) element. For buttons
-  // elsewhere in the chat column, the first composer-bearing ancestor
-  // is the tall column itself, which does not count.
   const isComposerBarButton = btn => {
     let node = btn.parentElement;
     for (let i = 0; i < 6 && node; i++, node = node.parentElement) {
@@ -556,81 +488,29 @@
     const btn = target.closest('button, [role="button"], a');
     if (!btn) return false;
     if (BOTTOM_RE.test(controlLabel(btn))) return true;
-    // Fallback for an icon-only control with no matching label: a floating
-    // (absolute/fixed/sticky) clickable overlapping the bottom band of the
-    // chat scroller's viewport is the scroll-to-bottom affordance.
     const pos = getComputedStyle(btn).position;
-    if (pos !== 'absolute' && pos !== 'fixed' && pos !== 'sticky') return false;
-    // v3.6: a floating SEND button inside a composer overlay also sits
-    // in this band (the v3.3 hazard that originally pushed this check
-    // behind send detection). Discriminate by containment instead of
-    // check order: a button in the composer bar belongs to the
-    // composer — leave it to send detection. (v3.8: the walk itself
-    // now lives in isComposerBarButton, shared with choice detection.)
+    if (pos !== 'absolute' && pos !== 'fixed' && pos !== 'sticky')
+      return false;
     if (isComposerBarButton(btn)) return false;
-    const el = (pin && pin.el) || scroller();
+    const el = convScroller();
     if (!el) return false;
     const br = btn.getBoundingClientRect(), sr = el.getBoundingClientRect();
     return br.width > 0 && br.bottom > sr.top && br.top < sr.bottom &&
            br.right > sr.left && br.left < sr.right &&
            br.top > sr.bottom - 200;
   };
-  // v3.3: is a click a send? Through v3.2 the ONLY mouse path to
-  // armPin() was a button whose label matched /send/i. A button labelled
-  // "Submit", or an icon-only send button with no accessible label,
-  // armed nothing at all — the click sent the message and the app's
-  // jump-to-bottom went completely unopposed. (The Enter-key path armed
-  // the pin, which is why keyboard sends behaved and mouse sends did
-  // not.) Detection now also treats any button sharing a container with
-  // the composer as a composer control: send lives there, and arming
-  // the pin for its neighbours (attach, mic) is harmless — holding the
-  // reading position is the desired outcome for all of them.
-  const isSendControl = target => {
-    if (!target.closest) return false;
-    if (target.closest('[data-muse-ui]')) return false; // our own panels
-    const btn = target.closest('button, [role="button"]');
-    if (!btn) return false;
-    if (SEND_RE.test(controlLabel(btn))) return true;
-    let node = btn;
-    for (let i = 0; i < 6 && node; i++, node = node.parentElement) {
-      if (node.querySelector &&
-          node.querySelector('[contenteditable], textarea')) return true;
-    }
-    return false;
-  };
-  // v3.4: choice selectors. The tappable reply options Muse presents
-  // (the in-chat options widget, suggestion chips) submit the chosen
-  // option AS a message when clicked — but the click is on a plain
-  // option button: no SEND/Submit label, no form submit, so through
-  // v3.3 nothing armed the pin and the app's post-submit scroll jumped
-  // the view to the bottom, same as the v3.3 mouse-send bug. Detection:
-  // a button inside the chat scroller is an in-conversation control;
-  // the ones that submit a choice live there. Sidebar/navigation
-  // buttons are outside the scroller and never match, and our own
-  // injected UI is excluded. A wrong arm is harmless — the pin holds
-  // the reading position and releases on any deliberate scroll gesture.
   const isChoiceControl = target => {
     if (!target.closest) return false;
-    if (target.closest('[data-muse-ui]')) return false; // our own panels
+    if (target.closest('[data-muse-ui],[data-muse-bc-ui]'))
+      return false;
     const btn = target.closest('button, [role="button"]');
     if (!btn) return false;
-    if (isComposerBarButton(btn)) return false; // composer's own buttons
-    const el = scroller();
+    if (isComposerBarButton(btn)) return false;
+    const el = convScroller();
     if (!el || !el.contains(btn)) return false;
-    // v3.8: a choice option always carries its reply text — an
-    // icon-only button is never a choice (the jump-to-bottom control
-    // is icon-only; send detection handles the composer's). Through
-    // v3.7 the floating exclusion below also rejected the choice
-    // widget itself: the options bar is a sticky/floating overlay at
-    // the bottom of the viewport, so choice clicks never armed the
-    // pin — and worse, the geometric bottom test (which runs earlier)
-    // claimed them as jump-to-bottom clicks and actively released it.
     if (!(btn.textContent || '').trim()) return false;
     const pos = getComputedStyle(btn).position;
     if (pos === 'absolute' || pos === 'fixed' || pos === 'sticky') {
-      // A floating TEXT button is a choice only in choice-widget
-      // shape: a group of option buttons, or one wide pill. A lone
-      // small floating chip stays with the bottom/send classifiers.
       const br = btn.getBoundingClientRect();
       if (br.width >= 100 && br.width >= 2 * br.height) return true;
       let node = btn.parentElement;
@@ -641,221 +521,30 @@
       }
       return false;
     }
-    // v3.6 (retained for in-flow buttons): choice options are in-flow
-    // message content; any in-flow text button inside the scroller
-    // qualifies, as through v3.5.
     return true;
   };
-  document.addEventListener('click', e => {
-    const btn = e.target.closest &&
-      e.target.closest('button, [role="button"]');
-    // A control explicitly labelled as jump-to-bottom wins first.
-    if (btn && BOTTOM_RE.test(controlLabel(btn))) {
-      unpin();
-      // Yield: suppress pinning briefly so the page's (possibly smooth)
-      // scroll to the bottom can complete without being fought, even if
-      // some other handler tries to arm a pin during the animation.
-      suppressUntil = Date.now() + 2500;
-      lastRead = null; // v3.24: deliberate jump -- no arrival hold
+  window.addEventListener('click', e => {
+    if (!enabled || !e.isTrusted) return;
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest('[data-muse-ui],[data-muse-bc-ui]')) return;
+    const btn = e.target.closest('button, [role="button"], a');
+    if (!btn) return;
+    const lab = controlLabel(btn);
+    if (BOTTOM_RE.test(lab) || /new messages/i.test(lab) ||
+        isBottomControl(e.target) || isChoiceControl(e.target)) {
+      destUntil = Date.now() + DEST_MS;
       return;
     }
-    // v3.8: choice detection runs BEFORE the geometric bottom test.
-    // Through v3.7 the order was: labelled bottom, geometric bottom,
-    // send, choice — and the choice widget is a sticky/floating bar
-    // of text buttons overlapping the scroller's bottom band, so the
-    // geometric test claimed every choice click as a jump-to-bottom
-    // click (unpin + suppress), while isChoiceControl's own floating
-    // exclusion would have rejected the widget anyway. Clicking a
-    // choice therefore not only failed to arm the pin, it actively
-    // released it, and the app's post-submit scroll jumped the view
-    // to the bottom unopposed. isChoiceControl now positively
-    // identifies the widget (visible reply text; floating ones must
-    // be grouped or pill-shaped; composer-bar buttons excluded), so
-    // it can safely run first. The v3.6 bottom-button fix is NOT
-    // regressed: the jump-to-bottom control is icon-only (no visible
-    // text -> never a choice) or bottom-labelled (the branch above
-    // already released it), and a floating send button lives in the
-    // composer bar, which choice detection excludes — it still falls
-    // through to send detection below.
-    // Real user clicks only (isTrusted): the v3.4 auto-approve module
-    // clicks approval buttons programmatically inside the scroller,
-    // and those clicks must not arm the pin as a side effect.
-    if (e.isTrusted && isChoiceControl(e.target)) { armPin(); return; }
-    // (Historical, v3.3–v3.5: send detection ran BEFORE the geometric
-    // bottom fallback, so an absolutely-positioned send button in a
-    // composer overlaying the scroller's bottom band could not be
-    // misread as jump-to-bottom. v3.6 below supersedes the ordering:
-    // the composer-bar exclusion inside isBottomControl now carries
-    // that protection.)
-    // v3.6: the geometric bottom test runs BEFORE send detection.
-    // Through v3.5, an icon-only jump-to-bottom button (no label text
-    // for BOTTOM_RE to match) fell through to isSendControl's
-    // composer-ancestor walk or v3.4's isChoiceControl and ARMED the
-    // pin — after which the pin's per-frame restore and its
-    // scrollTo/scrollBy/scrollIntoView overrides fought the app's
-    // jump for the whole pin window, so the bottom button "did
-    // nothing". isBottomControl itself now excludes buttons living
-    // in the composer bar, so the v3.3 floating-send hazard stays
-    // covered without relying on order.
-    if (isBottomControl(e.target)) {
-      unpin();
-      suppressUntil = Date.now() + 2500;
-      lastRead = null; // v3.24: deliberate jump -- no arrival hold
-      return;
-    }
-    if (isSendControl(e.target)) { armPin(); return; }
-    // v3.1: only a SEND click arms the pin from the mouse. v3.0 armed on
-    // ANY button click, which is what let an undetected jump-to-bottom
-    // click (or any other control) pin the view in place.
-  }, true);
-  // A form submit is a send however it was triggered.
-  document.addEventListener('submit', () => { armPin(); }, true);
-
-  // Catch the page's scroll the moment it happens (scroll events are caught
-  // in the capture phase at document level) and restore synchronously, in
-  // addition to the per-frame hold above.
-  document.addEventListener('scroll', e => {
-    if (!pin || Date.now() >= pin.until) return;
-    if (e.target === pin.el && pinDisplaced()) {
-      noteActivity(); // the app is still moving things: hold longer
-      restorePin();
-    }
+    const cs = convScroller();
+    if (cs && cs.contains(btn)) destUntil = Date.now() + DEST_MS;
   }, true);
 
-  // v3.24: track the reading position as he scrolls (throttled), so
-  // an incoming message has a pre-arrival position to hold. While a
-  // pin is active the pin itself is the position -- tracking stands
-  // down.
-  document.addEventListener('scroll', e => {
-    if (pin) return;
-    if (e.target && e.target.nodeType === 1) noteReadPosThrottled();
-  }, true);
-
-  // Any deliberate user scroll gesture releases the pin at once.
-  // v3.24 MOMENTUM GRACE (Robert's diagnosis, Dec 19: "i think i was
-  // scrolling while clicked"): wheel/touchmove/scrollbar events that
-  // land within 400 ms of the pin being armed are momentum from the
-  // scroll that PRECEDED the click, not a deliberate post-click
-  // scroll-away -- through v3.23 they unpinned the just-armed pin
-  // instantly and the app's post-click scroll jumped to the bottom
-  // unopposed. Inside the grace they do not release. The grace does
-  // NOT blunt a real scroll-away: after 400 ms the same gesture
-  // releases exactly as before -- the user simply scrolls again.
-  // (lastRead clearing is NOT graced: a gesture still means "I am
-  // moving" for position tracking.)
-  const gestureReleasesPin = () =>
-    !pin || Date.now() - (pin.armedAt || 0) >= 400;
-  ['wheel', 'touchmove'].forEach(ev =>
-    document.addEventListener(ev, () => {
-      lastRead = null;
-      if (gestureReleasesPin()) unpin();
-    }, { capture: true, passive: true }));
-  document.addEventListener('mousedown', e => {
-    // v3.33: a press on the scroller (scrollbar drag, or the press
-    // that starts a selection) is a user move — the arrival guard
-    // must not restore over it, so its remembered position clears
-    // here just as it does for wheel / touchmove / navigation keys.
-    const el = scroller();
-    if (el && e.target && (e.target === el || el.contains(e.target)))
-      lastRead = null;
-    if (pin && e.target === pin.el && gestureReleasesPin()) unpin(); // scrollbar drag
-  }, true);
-
-  // Backstop: keep the v2.0 DOM-mutation restore as well. v3.3: DOM
-  // changes inside the scroller are post-send activity (the exchange
-  // rendering, the reply streaming) and extend the hold — this is what
-  // keeps the pin alive until the app's delayed scroll-to-bottom lands.
-  const pinObserver = new MutationObserver(muts => {
-    if (!pin) {
-      // v3.24: no pin armed -- this may be an incoming message landing
-      // while Robert is scrolled up. If content was added inside the
-      // scroller, freeze position tracking while the arrival lands
-      // and, if the app has already displaced the view from the
-      // remembered reading position (the jump to the bottom), arm a
-      // pin from that position so the hold machinery restores him.
-      // If the app's scroll has not landed yet, the deferred check
-      // catches it. Streaming growth then extends this pin through
-      // the normal noteActivity path, capped by PIN_MAX_MS.
-      if (enabled && lastRead && lastRead.el.isConnected &&
-          Date.now() >= suppressUntil &&
-          Date.now() - lastRead.at <= 10 * 60 * 1000 &&
-          muts.some(m => lastRead.el.contains(m.target))) {
-        arrivalGuardUntil = Date.now() + 1200;
-        if (lastRead.el.scrollTop > lastRead.top + 40) {
-          armPinFromLastRead();
-          if (pin) restorePin();
-        } else {
-          scheduleArrivalCheck();
-        }
-      }
-      return;
-    }
-    if (Date.now() >= pin.until) { unpin(); return; }
-    // v3.5: if the app re-rendered and replaced the anchor element,
-    // re-find its equivalent by text hash + index and move the
-    // highlight (and the anchor) to it; if it can't be re-found, drop
-    // the highlight — the pin keeps holding by scrollTop alone.
-    if (pin.anchor && !pin.anchor.el.isConnected) {
-      // v3.6: the whole re-find + highlight move is guarded — it is
-      // visualization bookkeeping and must never break the observer's
-      // real work (activity extension + restore) below.
-      try {
-        const found = findAnchorByKey(pin.anchor);
-        pin.anchor = found
-          ? { el: found, offset: pin.anchor.offset,
-              hash: pin.anchor.hash, index: pin.anchor.index }
-          : null;
-        syncPinHighlight();
-      } catch (e) { /* visuals only */ }
-    }
-    if (pin.el.isConnected &&
-        muts.some(m => pin.el.contains(m.target))) noteActivity();
-    restorePin();
+  // Route changes replace the conversation: drop the cache so the
+  // next event adopts the new page's scroller at ITS position.
+  document.addEventListener('muse-route-change', () => {
+    csCache = null;
+    dragScroll = false;
   });
-  // v3.19: arm the observer against a body that exists. The
-  // unguarded observe(document.body) used to throw when the
-  // body lagged the script on a fresh load, and the throw took
-  // the whole module down with it — the scrollTo/scrollBy/
-  // scrollIntoView overrides below never got installed.
-  const armPinObserver = () => {
-    if (document.body) {
-      pinObserver.observe(document.body,
-        { childList: true, subtree: true });
-      return true;
-    }
-    return false;
-  };
-  if (!armPinObserver()) {
-    const iv = setInterval(() => {
-      if (armPinObserver()) clearInterval(iv);
-    }, 250);
-    setTimeout(() => clearInterval(iv), 15000);
-  }
-
-  const origIntoView = PageElement.prototype.scrollIntoView;
-  PageElement.prototype.scrollIntoView = function (...args) {
-    if (pin && Date.now() < pin.until) { noteActivity(); return; }
-    return origIntoView.apply(this, args);
-  };
-
-  // Stop the page from programmatically scrolling the pinned scroller at
-  // all during the pin window — no excursion, nothing to restore.
-  const origScrollTo = PageElement.prototype.scrollTo;
-  PageElement.prototype.scrollTo = function (...args) {
-    if (pin && this === pin.el && Date.now() < pin.until) {
-      noteActivity();
-      return;
-    }
-    return origScrollTo.apply(this, args);
-  };
-  const origScrollBy = PageElement.prototype.scrollBy;
-  PageElement.prototype.scrollBy = function (...args) {
-    if (pin && this === pin.el && Date.now() < pin.until) {
-      noteActivity();
-      return;
-    }
-    return origScrollBy.apply(this, args);
-  };
 
   function toast(msg) {
     const d = document.createElement('div');
@@ -866,9 +555,42 @@
     document.body.appendChild(d);
     setTimeout(() => d.remove(), 1200);
   }
-    console.info('[muse] module scroll-pin ready');
+  const setEnabled = on => {
+    enabled = !!on;
+    storeSet('museScrollPin', enabled ? 'on' : 'off');
+    if (!enabled) {
+      destUntil = 0;
+      dragScroll = false;
+      if (csCache && csCache.isConnected)
+        csCache.style.overflowAnchor = csPrevAnchor || '';
+    } else if (csCache && csCache.isConnected) {
+      csCache.style.overflowAnchor = 'none';
+      holdTop = csCache.scrollTop;
+      holdAtBottom = nearBottom(csCache);
+    }
+    toast('scroll control: ' + (enabled ? 'ON' : 'OFF'));
+  };
+
+  // The toolbox's jumps land through here: a tap on the script's
+  // own controls is a rule-1/rule-3 move by construction, so the
+  // landing applies once and re-bases the hold at the destination.
+  window.__museScroll337 = {
+    land: (el, top) => {
+      if (!el) return;
+      const cs = convScroller();
+      if (cs && el === cs) { applyMove(el, top); noteUser(); }
+      else el.scrollTop = top;
+    },
+    authorize: ms => { destUntil = Date.now() + (ms || DEST_MS); },
+    toggle: () => { setEnabled(!enabled); return enabled; },
+    enabled: () => enabled,
+    state: () => ({ enabled, holdTop, holdAtBottom, destUntil,
+                    lastUserAt, dragScroll,
+                    scroller: !!(csCache && csCache.isConnected) })
+  };
+    console.info('[muse] module scroll control (v3.37) ready');
   } catch (e) {
-    console.error('[muse] module scroll-pin init failed:', e);
+    console.error('[muse] module scroll control (v3.37) init failed:', e);
   }
 })();
 
@@ -1897,20 +1619,33 @@
     setTimeout(() => d.remove(), 1600);
   }
 
-  // Deliberate-navigation jump. Two v3.1 interplay rules:
-  //  - a synthetic 'wheel' releases any active scroll pin through the
-  //    pin block's own release path (a real wheel gesture does the same);
-  //  - the scroll itself is a direct scrollTop assignment, which the
-  //    pin's scrollTo/scrollBy/scrollIntoView overrides cannot block.
+  // v3.37: the toolbox's jumps are Robert's taps — they land
+  // through the scroll module's single movement path (its
+  // land()), which applies the move once and re-bases the
+  // defensive hold at the destination instead of the hold
+  // restoring against the jump. Through v3.36 these jumps
+  // dispatched a synthetic wheel to release the pin and assigned
+  // scrollTop directly; the pin is gone, and the hold must be
+  // told, not fought. The fallback keeps this module working if
+  // the scroll module ever failed to init.
+  const landScroll = (s, top) => {
+    const api = window.__museScroll337;
+    if (api && typeof api.land === 'function') {
+      api.land(s, top);
+      return;
+    }
+    s.scrollTop = top;
+  };
+
+  // Deliberate-navigation jump.
   const jumpToEl = el => {
     if (!el) return;
     dwNavSuppressUntil = Date.now() + 1500; // v3.31: our own jumps are not skips
-    document.dispatchEvent(new WheelEvent('wheel'));
     const s = scrollerEl();
     if (s) {
       const delta = el.getBoundingClientRect().top -
                     s.getBoundingClientRect().top;
-      s.scrollTop += delta - 8;
+      landScroll(s, s.scrollTop + delta - 8);
     }
     // v3.34: no scrollIntoView fallback. Through v3.33, when no
     // scroller was found the jump fell back to
@@ -2217,7 +1952,6 @@
     const hunt = { cancelled: false };
     loadHunt = hunt;
     dwNavSuppressUntil = Date.now() + 1500;
-    document.dispatchEvent(new WheelEvent('wheel')); // release pin
     let staleRounds = 0, lastSignature = '';
     for (let round = 0; round < 120; round++) {
       if (hunt.cancelled || convKey() !== ck) {
@@ -2225,7 +1959,7 @@
         return false;
       }
       if (done()) { if (loadHunt === hunt) loadHunt = null; return true; }
-      s.scrollTop = 0;
+      landScroll(s, 0);
       s.dispatchEvent(new Event('scroll', { bubbles: true }));
       dwNavSuppressUntil = Date.now() + 1500;
       await new Promise(r => setTimeout(r, 700));
@@ -2295,23 +2029,19 @@
   };
   // Jump to bottom — the second of the two controls Robert asked
   // v3.31's surface to be (Dec 20: "basically just want jump to
-  // last unread and jump to bottom"). Direct scrollTop assignment
-  // (the pin's overrides cannot block it), a synthetic wheel to
-  // release any pin, and two re-asserts: one past the pin's 400 ms
-  // momentum grace, in case a pin armed a moment ago is still
-  // inside it, and one late, to catch streaming growth.
+  // last unread and jump to bottom"). v3.37: ONE landing through
+  // landScroll. Through v3.36 it re-asserted at +450 ms and
+  // +950 ms — timer-driven scroll writes that existed to
+  // outlast the pin's momentum grace and mid-stream growth.
+  // The pin is gone, and the v3.37 hold treats "at the bottom"
+  // as the defended position and follows growth itself, so a
+  // single landing is final — and no timer in the scroll
+  // path ever moves the view again.
   const jumpToBottom = () => {
     const s = scrollerEl();
     if (!s) { toast('message list not found on this page'); return; }
     dwNavSuppressUntil = Date.now() + 2000;
-    document.dispatchEvent(new WheelEvent('wheel')); // release pin
-    const go = () => { s.scrollTop = s.scrollHeight; };
-    go();
-    setTimeout(() => {
-      document.dispatchEvent(new WheelEvent('wheel'));
-      go();
-    }, 450);
-    setTimeout(go, 950);
+    landScroll(s, s.scrollHeight);
   };
 
   // ---- skip guard ---------------------------------------------------------
@@ -2792,22 +2522,15 @@
   // The strip / dock / panel / menu ↩ controls remain the same
   // tap-only action in their places.
   const renderTopResume = hasTarget => {
-    let b = document.querySelector('[data-muse-ui="top-resume"]');
-    if (!hasTarget) { if (b) b.style.display = 'none'; return; }
-    if (!b) {
-      if (!document.body) return; // next checkpoint retries
-      b = document.createElement('button');
-      b.setAttribute('data-muse-ui', 'top-resume');
-      b.textContent = '↩ Jump to last unread';
-      b.style.cssText = 'position:fixed;top:8px;left:50%;' +
-        'transform:translateX(-50%);z-index:99998;' +
-        'background:#222;color:#fff;border:1px solid #555;' +
-        'border-radius:999px;padding:4px 12px;cursor:pointer;' +
-        'font:12px sans-serif;opacity:.94';
-      b.addEventListener('click', () => resumeToFirstUnread());
-      document.body.appendChild(b);
-    }
-    b.style.display = 'block';
+    // v3.37: the ↩ pill is FOLDED AWAY. Robert: "combine all
+    // controls into one icon" — the jump-to-last-unread
+    // action lives in the one 🧰 icon's panel (and the
+    // Tampermonkey menu) now, so the floating pill is never
+    // shown; a pill an older build left in the DOM this
+    // session is removed here. The dwell checkpoint keeps
+    // calling this with the same signature.
+    const b = document.querySelector('[data-muse-ui="top-resume"]');
+    if (b) b.remove();
   };
 
   // ---- checkpoint + conversation transitions ------------------------------
@@ -4019,8 +3742,16 @@
   const placeAll = () => {
     forceLight();
     hideFloaters();
-    placeBroadcast();
-    placeGear();
+    // v3.37: this module no longer places its 📡 header button or
+    // ⚙️ gear — Robert folded every chrome control into the
+    // ONE 🧰 icon the mic-strip module owns, and the actions
+    // live in its hub panel. Any placed by an earlier build this
+    // session are removed. (placeBroadcast / placeGear stay
+    // defined above: their ACTIONS are the hub rows' mechanics.)
+    ['muse-v310-gear', 'muse-v310-broadcast'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.tagName === 'BUTTON') el.remove();
+    });
   };
   let timer = 0;
   const schedule = () => {
@@ -4510,6 +4241,10 @@
 // (see the route watch module) and a log-once note when the
 // dock fallback is active on a page, so the console explains
 // which mode the UI is in and why.
+// v3.37 — the strip and the dock now carry ONE button each:
+// the 🧰 hub. Every control this module used to place as its
+// own button (📡 🛠 ✓ ↩ ⬇) is a row in the hub panel;
+// the actions below are unchanged and the rows call them.
 // Delete this block (and set @version back to 3.17) to revert.
 // ======================================================================
 (() => {
@@ -4573,7 +4308,22 @@
         'background:#2a2a30;color:#eeeeee;border-color:#555555}' +
       '@media (prefers-color-scheme:dark){' +
         'html:not([data-theme="light"]) #' + DOCK_ID + '>button{' +
-        'background:#2a2a30;color:#eeeeee;border-color:#555555}}';
+        'background:#2a2a30;color:#eeeeee;border-color:#555555}}' +
+      // v3.37: the hub panel, and the chrome fold — the Reader
+      // script's icon and any leftover ↩ pill are hidden by rule
+      // (their scripts keep running; the hub panel proxies their
+      // actions). The one visible icon is the strip/dock 🧰.
+      '[data-muse-ui="reader-icon"]{display:none !important}' +
+      '[data-muse-ui="top-resume"]{display:none !important}' +
+      '#muse-v337-hub-panel{position:fixed;right:16px;bottom:64px;' +
+        'z-index:100003;width:272px;background:#1c1c1e;color:#eee;' +
+        'border:1px solid #555;border-radius:10px;padding:8px;' +
+        'font:13px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}' +
+      '#muse-v337-hub-panel>button{display:flex;align-items:center;' +
+        'gap:8px;width:100%;box-sizing:border-box;text-align:left;' +
+        'background:none;border:none;color:inherit;padding:7px 8px;' +
+        'border-radius:6px;cursor:pointer;font:13px sans-serif}' +
+      '#muse-v337-hub-panel>button:hover{background:rgba(127,127,127,.22)}';
     (document.head || document.documentElement).appendChild(st);
   };
 
@@ -4782,18 +4532,136 @@
     return null;
   };
 
-  // ---- the builder button, in strip dress or dock dress -------------
-  const dressBuilderForStrip = bb => {
-    if (bb.textContent !== '🛠') bb.textContent = '🛠';
-    bb.title = 'Builder prompt';
-    bb.setAttribute('aria-label', 'Builder prompt');
-    bb.style.cssText = '';
+  // ---- the builder button: hidden under the one-icon fold -------
+  // v3.37: the builder module keeps creating its 🛠 button and its
+  // panel; the button itself is chrome, so it is hidden — the hub
+  // panel's Builder row opens the same panel through the builder
+  // module's exposed API. (Through v3.36 the strip adopted the
+  // button and dressed it for the strip / dock.)
+  const hideBuilderBtn = () => {
+    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
+    if (bb && bb.style.display !== 'none') bb.style.display = 'none';
   };
-  const dressBuilderForDock = bb => {
-    if (bb.textContent !== '🛠 Builder') bb.textContent = '🛠 Builder';
-    bb.title = 'Builder prompt template — insert into the composer';
-    bb.setAttribute('aria-label', 'Builder prompt template');
-    bb.style.cssText = '';
+  const builderAction = () => {
+    const api = window.__museBuilder318 || window.__museBuilder316;
+    if (api && typeof api.openPanel === 'function') {
+      api.openPanel();
+      return;
+    }
+    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
+    if (bb) { bb.click(); return; }
+    toast('🛠 Builder not ready yet — try again in a moment.');
+  };
+
+  // ---- the ONE icon + hub panel (v3.37) ---------------------------
+  // Robert (Dec 21, 2026): "combine all controls into one icon
+  // plz". The strip and the dock now carry exactly ONE button —
+  // 🧰 — and every control the script used to scatter across the
+  // chrome (the strip's 📡 🛠 ✓ ↩ ⬇, the header 📡 and ⚙️ gear,
+  // the floating 📣 and 🧰 buttons, the ↩ top pill, the builder's
+  // own button, the Reader script's 🔊 icon) lives in the panel
+  // that one icon opens. Each row runs the SAME action the old
+  // control ran — same handlers, same status wording inside the
+  // panels it opens; nothing dropped, nothing renamed. The
+  // per-message mark buttons are not chrome — they belong to
+  // their messages and stay on them; the skip/review chips are
+  // transient in-flow UI and stay as they are.
+  const HUB_PANEL_ID = 'muse-v337-hub-panel';
+  const reviewAction = () => {
+    const api = window.__museDwell331;
+    if (api && typeof api.review === 'function') { api.review(); return; }
+    toast('🔍 Review not ready yet — try again in a moment.');
+  };
+  const readerAction = () => {
+    // The Reader is its own script (muse-reader.user.js); its
+    // icon is hidden by this module's stylesheet and its action
+    // is proxied here — a click on the hidden icon runs the
+    // reader's own toggle, exactly as the strip's 📡 has always
+    // clicked the hidden 📣.
+    const b = document.querySelector('[data-muse-ui="reader-icon"]');
+    if (b) { b.click(); return; }
+    toast('🔊 Reader is not running on this page — it is the ' +
+      'separate muse-reader script.');
+  };
+  const toolsAction = () => {
+    const tb = document.querySelector('[data-muse-ui="tools-btn"]');
+    if (tb) { tb.click(); return; }
+    const panel = document.querySelector('[data-muse-ui="panel"]');
+    if (panel) {
+      panel.style.display =
+        panel.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    toast('🧰 Tools panel not ready yet — try again in a moment.');
+  };
+  const renderHubScrollRow = row => {
+    if (!row) return;
+    const api = window.__museScroll337;
+    const on = api && typeof api.enabled === 'function'
+      ? api.enabled() : true;
+    row.textContent = '🧭 Scroll control: ' + (on ? 'on' : 'off');
+  };
+  const scrollToggleAction = row => {
+    const api = window.__museScroll337;
+    if (api && typeof api.toggle === 'function') {
+      api.toggle();
+      renderHubScrollRow(row);
+      return;
+    }
+    toast('🧭 Scroll control not ready yet — try again in a moment.');
+  };
+  const closeHubPanel = () => {
+    const p = document.getElementById(HUB_PANEL_ID);
+    if (p) p.style.display = 'none';
+  };
+  const toggleHubPanel = () => {
+    if (!document.body) return;
+    ensureStyle();
+    let p = document.getElementById(HUB_PANEL_ID);
+    if (p && p.style.display !== 'none') {
+      p.style.display = 'none';
+      return;
+    }
+    if (!p) {
+      p = document.createElement('div');
+      p.id = HUB_PANEL_ID;
+      p.setAttribute('data-muse-ui', 'hub-panel');
+      const rows = [
+        ['📣 Broadcast', () => { closeHubPanel(); broadcastAction(); }],
+        ['🛠 Builder prompt', () => { closeHubPanel(); builderAction(); }],
+        ['↩ Jump to last unread', () => { closeHubPanel(); resumeAction(); }],
+        ['⬇ Jump to bottom', () => { closeHubPanel(); bottomAction(); }],
+        ['✓ Mark all read', () => { closeHubPanel(); markAllAction(); }],
+        ['🔍 Review missed', () => { closeHubPanel(); reviewAction(); }],
+        ['🔊 Reader', () => { closeHubPanel(); readerAction(); }],
+        ['🧰 All tools — presets, search, sessions',
+          () => { closeHubPanel(); toolsAction(); }]
+      ];
+      rows.forEach(([label, fn]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', ev => {
+          ev.preventDefault();
+          fn();
+        });
+        p.appendChild(b);
+      });
+      const srow = document.createElement('button');
+      srow.type = 'button';
+      srow.setAttribute('data-muse-ui', 'hub-scroll-row');
+      srow.addEventListener('click', ev => {
+        ev.preventDefault();
+        scrollToggleAction(srow);
+      });
+      p.appendChild(srow);
+      renderHubScrollRow(srow);
+      document.body.appendChild(p);
+    } else {
+      renderHubScrollRow(
+        p.querySelector('[data-muse-ui="hub-scroll-row"]'));
+    }
+    p.style.display = 'block';
   };
 
   // ---- the strip ------------------------------------------------------
@@ -4814,46 +4682,25 @@
     if (!document.body || !mic || !mic.parentNode) return null;
     ensureStyle();
     parkHeaderPlacers();
+    hideBuilderBtn();
     let strip = document.getElementById(STRIP_ID);
     if (!strip) {
       strip = document.createElement('span');
       strip.id = STRIP_ID;
       strip.setAttribute('data-muse-ui', 'mic-strip');
     }
-    // owned buttons (created once, moved with the strip node)
-    if (!strip.querySelector('#muse-v318-broadcast'))
-      strip.appendChild(makeStripButton('muse-v318-broadcast',
-        '📡', 'Broadcast', broadcastAction));
-    if (!strip.querySelector('#muse-v318-markread'))
-      strip.appendChild(makeStripButton('muse-v318-markread',
-        '✓', 'Mark all loaded messages read', markAllAction));
-    if (!strip.querySelector('#muse-v318-resume'))
-      strip.appendChild(makeStripButton('muse-v318-resume',
-        '↩', 'Jump to last unread message', resumeAction));
-    if (!strip.querySelector('#muse-v318-bottom'))
-      strip.appendChild(makeStripButton('muse-v318-bottom',
-        '⬇', 'Jump to bottom', bottomAction));
-    // adopt the builder module's button (appendChild moves it; its
-    // click handler survives), dressed icon-only
-    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
-    if (bb) {
-      dressBuilderForStrip(bb);
-      if (bb.parentNode !== strip) strip.insertBefore(bb, strip.children[1] || null);
+    // v3.37: exactly ONE button in the strip — the 🧰 hub.
+    if (!strip.querySelector('#muse-v337-hub')) {
+      strip.appendChild(makeStripButton('muse-v337-hub',
+        '🧰', 'Muse controls', toggleHubPanel));
     }
-    // stable order: 📡, 🛠, ✓, ↩, ⬇
-    const bc = strip.querySelector('#muse-v318-broadcast');
-    const mr = strip.querySelector('#muse-v318-markread');
-    const lc = strip.querySelector('#muse-v318-resume');
-    const bt = strip.querySelector('#muse-v318-bottom');
-    const bbNow = strip.querySelector('[data-muse-ui="builder-btn"]');
-    if (bc && bc !== strip.children[0]) strip.insertBefore(bc, strip.children[0]);
-    if (bt && bt !== strip.children[strip.children.length - 1]) strip.appendChild(bt);
-    if (lc && bt && lc.nextElementSibling !== bt) strip.insertBefore(lc, bt);
-    if (bbNow && bc && bbNow.previousElementSibling !== bc)
-      strip.insertBefore(bbNow, lc || null);
-    if (mr && lc && mr.nextElementSibling !== lc) strip.insertBefore(mr, lc);
-    // size the strip's buttons off the mic's own footprint when the
-    // page will tell us (host toolbars run ~28–36px)
+    // Remove any pre-v3.37 buttons an older build left in this
+    // strip node earlier this session (theirs are gone for good).
+    [...strip.children].forEach(ch => {
+      if (ch.id !== 'muse-v337-hub') ch.remove();
+    });
+    // size the strip's button off the mic's own footprint when
+    // the page will tell us (host toolbars run ~28–36px)
     const r = mic.getBoundingClientRect && mic.getBoundingClientRect();
     if (r && r.height >= 20 && r.height <= 48)
       strip.style.setProperty('--muse-strip-btn', Math.round(r.height) + 'px');
@@ -4864,11 +4711,12 @@
     return strip;
   };
 
-  // ---- the fallback dock (v3.17's, fallback-only now) -----------------
+  // ---- the fallback dock (one button under the v3.37 fold) -------
   const ensureDock = () => {
     if (!document.body) return null;
     ensureStyle();
     parkHeaderPlacers();
+    hideBuilderBtn();
     let dock = document.getElementById(DOCK_ID);
     if (!dock) {
       dock = document.createElement('div');
@@ -4876,74 +4724,24 @@
       dock.setAttribute('data-muse-ui', 'dock');
       document.body.appendChild(dock);
     }
-    if (!dock.querySelector('#muse-v318-dock-broadcast')) {
+    // v3.37: the dock, too, is exactly ONE button — the same 🧰
+    // hub the strip carries, opening the same panel.
+    if (!dock.querySelector('#muse-v337-dock-hub')) {
       const b = document.createElement('button');
-      b.id = 'muse-v318-dock-broadcast';
+      b.id = 'muse-v337-dock-hub';
       b.type = 'button';
-      b.textContent = '📡 Broadcast';
-      b.title = 'Broadcast to side chats';
-      b.setAttribute('aria-label', 'Broadcast to side chats');
+      b.textContent = '🧰 Muse controls';
+      b.title = 'Muse controls';
+      b.setAttribute('aria-label', 'Muse controls');
       b.addEventListener('click', ev => {
         ev.preventDefault();
-        broadcastAction();
+        toggleHubPanel();
       });
       dock.appendChild(b);
     }
-    const bb = document.querySelector('[data-muse-ui="builder-btn"]');
-    if (bb && bb.parentNode !== dock) {
-      dressBuilderForDock(bb);
-      dock.appendChild(bb);
-    }
-    if (!dock.querySelector('#muse-v318-dock-markread')) {
-      const b = document.createElement('button');
-      b.id = 'muse-v318-dock-markread';
-      b.type = 'button';
-      b.textContent = '✓ Mark all read';
-      b.title = 'Mark all loaded messages in this chat read';
-      b.setAttribute('aria-label', 'Mark all loaded messages read');
-      b.addEventListener('click', ev => {
-        ev.preventDefault();
-        markAllAction();
-      });
-      dock.appendChild(b);
-    }
-    if (!dock.querySelector('#muse-v318-dock-resume')) {
-      const b = document.createElement('button');
-      b.id = 'muse-v318-dock-resume';
-      b.type = 'button';
-      b.textContent = '↩ Last unread';
-      b.title = 'Jump to the last unread message in this chat';
-      b.setAttribute('aria-label', 'Jump to last unread message');
-      b.addEventListener('click', ev => {
-        ev.preventDefault();
-        resumeAction();
-      });
-      dock.appendChild(b);
-    }
-    if (!dock.querySelector('#muse-v318-dock-bottom')) {
-      const b = document.createElement('button');
-      b.id = 'muse-v318-dock-bottom';
-      b.type = 'button';
-      b.textContent = '⬇ Bottom';
-      b.title = 'Jump to the bottom (newest message)';
-      b.setAttribute('aria-label', 'Jump to bottom');
-      b.addEventListener('click', ev => {
-        ev.preventDefault();
-        bottomAction();
-      });
-      dock.appendChild(b);
-    }
-    const bc = dock.querySelector('#muse-v318-dock-broadcast');
-    const mr = dock.querySelector('#muse-v318-dock-markread');
-    const lc = dock.querySelector('#muse-v318-dock-resume');
-    const bt = dock.querySelector('#muse-v318-dock-bottom');
-    const bbNow = dock.querySelector('[data-muse-ui="builder-btn"]');
-    if (bc && bc !== dock.children[0]) dock.insertBefore(bc, dock.children[0]);
-    if (bt && bt !== dock.children[dock.children.length - 1]) dock.appendChild(bt);
-    if (lc && bt && lc.nextElementSibling !== bt) dock.insertBefore(lc, bt);
-    if (bbNow && bc && bbNow.previousElementSibling !== bc)
-      dock.insertBefore(bbNow, lc || null);
-    if (mr && lc && mr.nextElementSibling !== lc) dock.insertBefore(mr, lc);
+    [...dock.children].forEach(ch => {
+      if (ch.id !== 'muse-v337-dock-hub') ch.remove();
+    });
     return dock;
   };
 
@@ -4954,6 +4752,7 @@
   // gone past a short grace window (composer re-renders blink).
   const ensureUI = () => {
     if (!document.body) return;
+    hideBuilderBtn(); // v3.37: the fold holds on every tick
     const mic = findMic();
     if (mic) {
       ensureStrip(mic);
