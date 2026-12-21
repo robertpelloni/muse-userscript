@@ -1,10 +1,19 @@
 // ==UserScript==
 // @name         Muse Reader — cloud TTS page reader
-// @version      1.0
+// @version      1.1
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-reader.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-reader.user.js
 // @description  Reads the page's main content aloud with a cloud text-to-speech voice (OpenAI or ElevenLabs), highlighting each sentence and keeping it centered as it reads. Click any highlighted sentence to start reading from there.
-// @match        *://*/*
+// @match        https://muse.ai/*
+// @exclude      https://docs.google.com/*
+// @exclude      https://sheets.google.com/*
+// @exclude      https://slides.google.com/*
+// @exclude      https://drive.google.com/*
+// @exclude      https://*.office.com/*
+// @exclude      https://*.officeapps.live.com/*
+// @exclude      https://*.sharepoint.com/*
+// @exclude      https://*.notion.so/*
+// @exclude      https://*.notion.site/*
 // @run-at       document-idle
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -18,7 +27,20 @@
   'use strict';
 
   // ---------------------------------------------------------------------------
-  // Muse Reader v1.0
+  // Muse Reader v1.1
+  //
+  // v1.1 (Dec 20, 2026): SCOPED TO muse.ai. v1.0 matched *://*/* — every
+  // page in the browser — and its sentence highlighting splits text nodes
+  // and wraps them in spans inside the page DOM. On an open document
+  // editor (Google Docs, Office web, Notion…) that mutation corrupts the
+  // editor's own document model; Robert's report: "userscript
+  // highlighting does terrible stuff to open documents." Defenses now:
+  // @match is https://muse.ai/* only; @exclude lines name the major
+  // document editors as a second wall in case the match is ever
+  // re-broadened; a runtime host check below refuses to run anywhere
+  // else regardless of metadata; and extraction never wraps text inside
+  // a contenteditable subtree (which also keeps the Muse composer
+  // itself out of the highlighter's reach).
   //
   // Design notes:
   // - SEPARATE script from muse-no-scroll-jump.user.js; they share only the
@@ -41,6 +63,13 @@
   // ---------------------------------------------------------------------------
 
   if (window.top !== window.self) return; // top frame only
+
+  // v1.1: hard runtime scope guard. The @match metadata is the first
+  // wall; this is the second. Even if the match patterns are ever
+  // loosened again, the Reader does nothing at all off muse.ai — its
+  // highlighting mutates page DOM (splitText + span wrapping), which
+  // must never reach a document editor or any other site.
+  if (location.hostname !== 'muse.ai') return;
 
   const PANEL_ID = 'muse-reader-panel';
   if (document.getElementById(PANEL_ID)) return; // already injected
@@ -317,7 +346,7 @@
   // document order. If nothing scores, fall back to <body>.
   const BLOCK_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th, figcaption, dd, dt';
   const EXCLUDE_ANCESTOR = 'nav, header, footer, aside, form, button, select, textarea, ' +
-    'script, style, noscript, svg, [aria-hidden="true"], #' + PANEL_ID;
+    'script, style, noscript, svg, [aria-hidden="true"], [contenteditable], #' + PANEL_ID;
 
   function isVisible(el) {
     if (!el.getClientRects || !el.getClientRects().length) return false;
@@ -356,6 +385,7 @@
         let p = node.parentElement;
         while (p && p !== el.parentElement) {
           if (p.matches('script, style, noscript, textarea')) return NodeFilter.FILTER_REJECT;
+          if (p.isContentEditable) return NodeFilter.FILTER_REJECT; // v1.1: never wrap inside an editable surface
           if (p.id === PANEL_ID) return NodeFilter.FILTER_REJECT;
           if (p === el) break;
           p = p.parentElement;
