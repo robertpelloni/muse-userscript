@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.44
+// @version      3.45
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -460,7 +460,7 @@
     state: diagStateLine,
     entries: () => diagLog.slice()
   };
-  dlog('init', 'v3.44 capture live — Alt+L dumps the log');
+  dlog('init', 'v3.45 capture live — Alt+L dumps the log');
 
 
   // ---- the conversation scroller --------------------------------
@@ -468,10 +468,65 @@
   // from the toolbox block as the pin block copied its own before
   // it): the sidebar never contains the composer, so anchoring on
   // it excludes the sidebar by construction.
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const findComposerEl = () => {
     const cands = [...document.querySelectorAll(
       'textarea, [contenteditable="true"], [contenteditable=""]')]
       .filter(el => !el.closest('[data-muse-ui],[data-muse-bc-ui]') &&
+                    !rejectComposerCand(el) &&
                     el.getClientRects().length > 0);
     if (!cands.length) return null;
     cands.sort((a, b) => b.getBoundingClientRect().bottom -
@@ -979,7 +1034,26 @@
       // branches adopt theirs; the glue below now only ever
       // answers movement at or below the defended position,
       // which is the growth-following it exists for.
-      if (el.scrollTop < holdTop - 2) {
+      // v3.45 (follow audit): in reversed geometry,
+      // content growth below the viewport shifts a
+      // content-anchored position by -growth — the
+      // same signature COMP-EXACT below reads as
+      // stabilization. Resting in the bottom band but
+      // not exactly on the bottom (say -40), the first
+      // streaming chunk moved the position to
+      // -40-growth and this branch adopted it as an
+      // "escape": holdAtBottom recomputed false and
+      // follow died for the rest of the reply. An
+      // up-move matching the growth signature exactly
+      // is growth, not escape — fall through to the
+      // glue snap. A real escape (no growth, or a
+      // delta growth cannot explain) still adopts.
+      const glueGrowth = el.scrollHeight - holdH;
+      const glueDelta = el.scrollTop - holdTop;
+      const glueComp = isReversed(el) ? -glueGrowth : glueGrowth;
+      const growthShift = glueGrowth > 0 &&
+        Math.abs(glueDelta - glueComp) <= 2;
+      if (el.scrollTop < holdTop - 2 && !growthShift) {
         const pTop = holdTop;
         holdTop = el.scrollTop;
         holdH = el.scrollHeight;
@@ -1308,8 +1382,11 @@
                     geom: csReversed ? 'reversed' : 'standard',
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.44) ready');
-    console.info('[muse] v3.44: reversed-scroller geometry fix; ' +
+    console.info('[muse] module scroll control (v3.45) ready');
+    console.info('[muse] v3.45: composer finders reject the ' +
+      'sidebar search box, empty approval panels the script ' +
+      'opened close themselves, and the bottom glue tells ' +
+      'growth from escape; ' +
       'the scroll decision log stays — press Alt+L to dump it ' +
       '(console + on-page panel with a Copy button).');
   } catch (e) {
@@ -2396,6 +2473,37 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') storeFlush();
   });
+
+  // v3.45: one-time purge of the search-box residue.
+  // While a finder could mistake the sidebar search
+  // box for the composer, a typed email address could
+  // be autosaved as a conversation draft and restored
+  // into the search box on arrival (Robert, Dec 22).
+  // A draft whose ENTIRE content is one bare email
+  // address is that residue, not a message he meant
+  // to send — delete those once, keep everything else
+  // byte for byte. Flagged in the store so it runs
+  // exactly once; the values themselves are never
+  // logged, only the count.
+  if (!store.draftEmailPurgeV345) {
+    store.draftEmailPurgeV345 = true;
+    let purged = 0;
+    if (store.drafts && typeof store.drafts === 'object') {
+      Object.keys(store.drafts).forEach(k => {
+        const v = store.drafts[k];
+        if (typeof v === 'string' &&
+            /^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/.test(v)) {
+          delete store.drafts[k];
+          purged++;
+        }
+      });
+    }
+    if (purged)
+      console.info('[muse] v3.45: purged ' + purged +
+        ' stored draft(s) that were a bare email address' +
+        ' (search-box residue); real drafts untouched');
+    storeSave();
+  }
 
   const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   const convKey = () => {
@@ -3543,10 +3651,65 @@
     markAllRead: () => markAllRead() // v3.35: strip/dock ✓ button
   };
   // ---- composer helpers ------------------------------------------------
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const findComposer = () => {
     const cands = [...document.querySelectorAll(
       'textarea, [contenteditable="true"], [contenteditable=""]')]
       .filter(el => !el.closest('[data-muse-ui]') &&
+                    !rejectComposerCand(el) &&
                     el.getClientRects().length > 0);
     if (!cands.length) return null;
     // The chat composer is the editable nearest the viewport bottom.
@@ -4352,6 +4515,39 @@
   const aaClickedReview = new WeakSet(); // nor is a Review button
   const aaCardCool = new WeakMap();    // card -> next attempt timestamp
 
+  // v3.45 (Robert, Dec 22 ~02:08 EST: "if a panel is
+  // open and there are no tasks to approve please
+  // close the panel"): panels THIS script opened via
+  // aaOpenReview this session are tracked, and only
+  // those. A panel Robert opened himself is never
+  // closed by the script. A tracked panel closes —
+  // by clicking its own close button, nothing else —
+  // only when a scan finds zero approval cards
+  // (aaCards: background surfaces excluded, purchase
+  // cards counted, so a purchase task keeps the panel
+  // open) AND zero unclicked Review buttons anywhere,
+  // and only after the panel was seen holding a card
+  // or has sat empty for a 2.5 s grace (a card still
+  // rendering must not read as "no tasks").
+  let aaSawCardAt = 0; // last scan that saw a live card
+  const aaOpenedPanels = new Map(); // panel -> {openedAt, sawCard}
+  const AA_PANEL_SEL = '[role="dialog"], [aria-modal="true"]';
+  const AA_CLOSE_RE =
+    /^(close|dismiss|\u2715|\u00d7|x)$/i;
+  const aaPanelCloseBtn = panel => {
+    let found = null;
+    panel.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (found || !aaClickable(b)) return;
+      if (b.closest('[data-muse-ui]')) return;
+      const lab = ((b.getAttribute &&
+        (b.getAttribute('aria-label') ||
+         b.getAttribute('title'))) ||
+        b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (AA_CLOSE_RE.test(lab)) found = b;
+    });
+    return found;
+  };
+
   const aaLabelOf = el =>
     (el.innerText || el.textContent || el.getAttribute('aria-label') || '')
       .replace(/\s+/g, ' ').trim();
@@ -4480,6 +4676,83 @@
     toast('🤖 auto-approved: ' + label);
   };
 
+  // v3.45: after aaOpenReview clicks Review, discover
+  // what it opened: a dialog/modal element that was
+  // not there before the click, or — when the panel
+  // is a plain drawer with no dialog role — the
+  // nearest ancestor of a live card (within 8 levels)
+  // that carries its own close button and stays
+  // panel-sized. Anything else is left untracked and
+  // therefore never auto-closed.
+  const aaTrackOpenedPanel = (before, openedAt) => {
+    setTimeout(() => {
+      let found = false;
+      document.querySelectorAll(AA_PANEL_SEL).forEach(p => {
+        if (before.has(p) || p.closest('[data-muse-ui]'))
+          return;
+        found = true;
+        if (!aaOpenedPanels.has(p))
+          aaOpenedPanels.set(p, { openedAt,
+            sawCard: aaSawCardAt >= openedAt - 2000 ||
+              !!p.querySelector(AA_CARD_SEL) });
+      });
+      if (!found) {
+        for (const card of aaCards()) {
+          let node = card.parentElement;
+          for (let i = 0; node && i < 8; i++,
+               node = node.parentElement) {
+            if (node === document.body ||
+                node.closest('[data-muse-ui]')) break;
+            if (!aaPanelCloseBtn(node)) continue;
+            if ((node.textContent || '').length > 4000)
+              continue;
+            if (!aaOpenedPanels.has(node))
+              aaOpenedPanels.set(node,
+                { openedAt, sawCard: true });
+            break;
+          }
+        }
+      }
+      aaSchedule();
+    }, 700);
+  };
+
+  // v3.45: the close itself. Runs at the end of every
+  // aaScan (mutation 350 ms + 2 s interval), and also
+  // when auto-approve is toggled off — closing an
+  // empty panel the script opened is not an approval.
+  const aaMaybeCloseEmptyPanels = () => {
+    if (!aaOpenedPanels.size) return;
+    for (const p of [...aaOpenedPanels.keys()])
+      if (!p.isConnected) aaOpenedPanels.delete(p);
+    if (!aaOpenedPanels.size) return;
+    if (aaCards().length) {
+      aaOpenedPanels.forEach(rec => { rec.sawCard = true; });
+      return; // tasks remain: the panel stays
+    }
+    let pendingReview = false;
+    document.querySelectorAll(AA_BTN_SEL).forEach(b => {
+      if (pendingReview || aaClickedReview.has(b)) return;
+      if (!aaClickable(b) || b.closest('[data-muse-ui]'))
+        return;
+      if (AA_REVIEW_RE.test(aaLabelOf(b)))
+        pendingReview = true;
+    });
+    if (pendingReview) return; // a task waits elsewhere
+    aaOpenedPanels.forEach((rec, p) => {
+      if (!rec.sawCard &&
+          Date.now() - rec.openedAt < 2500) return;
+      if (p.getClientRects && !p.getClientRects().length)
+        return;
+      const close = aaPanelCloseBtn(p);
+      if (!close) return;
+      aaOpenedPanels.delete(p);
+      close.click();
+      console.info('[muse] auto-approve: closed the' +
+        ' approval panel — no tasks left to approve');
+    });
+  };
+
   // A clickable Review button inside a scope, if any (v3.13).
   const aaReviewButton = scope => {
     let found = null;
@@ -4499,14 +4772,28 @@
     if (!btn.isConnected || aaClickedReview.has(btn)) return;
     if (!aaClickable(btn) || !AA_REVIEW_RE.test(aaLabelOf(btn))) return;
     aaClickedReview.add(btn);
+    // v3.45: snapshot the dialog-like elements BEFORE
+    // the click so discovery can tell what this click
+    // opened from what was already open (Robert's own
+    // panels are never tracked, never closed).
+    const before = new Set(
+      document.querySelectorAll(AA_PANEL_SEL));
+    const openedAt = Date.now();
     btn.click();
+    aaTrackOpenedPanel(before, openedAt);
     aaSchedule(); // panel should render the Allow button promptly
   };
 
   const aaScan = () => {
-    if (store.autoApprove === false || !document.body) return;
+    if (!document.body) return;
+    if (store.autoApprove === false) {
+      aaMaybeCloseEmptyPanels(); // v3.45: see M7 note
+      return;
+    }
     const handledReview = new Set();
-    for (const card of aaCards()) {
+    const scanCards = aaCards();
+    if (scanCards.length) aaSawCardAt = Date.now();
+    for (const card of scanCards) {
       if (Date.now() < (aaCardCool.get(card) || 0)) continue;
       if (AA_PURCHASE_RE.test(aaLabelOf(card))) continue;
       const pick = aaButtons(card);
@@ -4561,6 +4848,7 @@
         }
       }
     });
+    aaMaybeCloseEmptyPanels(); // v3.45
   };
 
   let aaTimer = 0;
@@ -4891,10 +5179,74 @@
     }
     toast('⚙️ Tools panel not ready yet — try again in a moment.');
   };
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const placeGear = () => {
     if (document.getElementById('muse-v310-gear')) return;
-    const ed = document.querySelector(
-      '[contenteditable="true"], [contenteditable=""], textarea');
+    // v3.45: was the FIRST editable in DOM order — the
+    // sidebar search box, typically. Same hardened rule
+    // as every other finder now: visible, outside our
+    // UI, not search/sidebar, lowest bottom wins.
+    const gearCands = [...document.querySelectorAll(
+      '[contenteditable="true"], [contenteditable=""], textarea')]
+      .filter(el => !el.closest('[data-muse-ui]') &&
+                    !rejectComposerCand(el) &&
+                    el.getClientRects().length > 0);
+    gearCands.sort((a, b) => b.getBoundingClientRect().bottom -
+                             a.getBoundingClientRect().bottom);
+    const ed = gearCands[0];
     if (!ed) return;
     let node = ed;
     for (let depth = 0; depth < 7 && node; depth++) {
@@ -5279,10 +5631,65 @@
   };
 
   // ---- composer helpers (local copies, same mechanics as the toolbox) --
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const findComposer = () => {
     const cands = [...document.querySelectorAll(
       'textarea, [contenteditable="true"], [contenteditable=""]')]
       .filter(el => !el.closest('[data-muse-ui]') &&
+                    !rejectComposerCand(el) &&
                     el.getClientRects().length > 0);
     if (!cands.length) return null;
     cands.sort((a, b) => b.getBoundingClientRect().bottom -
@@ -5616,10 +6023,65 @@
 
   // The composer editable, same selection rule the builder module
   // uses: a visible editable outside our own UI, nearest the bottom.
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const findComposerEl = () => {
     const cands = [...document.querySelectorAll(
       'textarea, [contenteditable="true"], [contenteditable=""]')]
-      .filter(el => !isOurs(el) && el.getClientRects().length > 0);
+      .filter(el => !isOurs(el) && !rejectComposerCand(el) &&
+                    el.getClientRects().length > 0);
     if (!cands.length) return null;
     cands.sort((a, b) => b.getBoundingClientRect().bottom -
                          a.getBoundingClientRect().bottom);
@@ -6093,10 +6555,65 @@
     el.closest('[data-muse-ui],[data-muse-bc-ui]'));
   // The composer, by the family's standing rule: a visible
   // editable outside our own UI, nearest the viewport bottom.
+  // v3.45 (Robert, Dec 22: "It's pasting my email
+  // address in the search box for the side chats"):
+  // the finder rule through v3.44 — visible editable
+  // outside our UI, lowest bottom wins — has no
+  // sidebar/search exclusion, so the chat-search box
+  // could be picked as "the composer" (whenever it
+  // sat lower than the real one, or the real one had
+  // not rendered yet) and draft restore/autosave,
+  // focus routing and the mic strip then operated on
+  // the search box. Reject, in every finder copy:
+  // nav/aside/navigation/search subtrees, search-like
+  // fields (type, role, or a search hint in
+  // placeholder/aria-label/title/name/id), and any
+  // editable inside a chat-list region (an ancestor
+  // within 6 levels holding 3+ chat links, sidebar-
+  // narrow, with no send/mic button — the composer
+  // column contains chat links too, but it also
+  // contains the mic/send controls and runs wide).
+  const rejectComposerCand = el => {
+    if (!el || !el.closest) return true;
+    if (el.closest(
+        'nav, aside, [role="navigation"], [role="search"]'))
+      return true;
+    const attr = n =>
+      (el.getAttribute && el.getAttribute(n)) || '';
+    if (/^(search|email)$/i.test(attr('type'))) return true;
+    if (attr('role') === 'searchbox') return true;
+    const hint = [attr('placeholder'), attr('aria-label'),
+      attr('title'), attr('name'), attr('id')].join(' ');
+    if (/search/i.test(hint)) return true;
+    let node = el.parentElement;
+    for (let d = 0; node && d < 6; d++,
+         node = node.parentElement) {
+      if (!node.querySelectorAll) continue;
+      if (node.querySelectorAll(
+          'a[href*="/chat/"]').length < 3) continue;
+      const r = node.getBoundingClientRect &&
+        node.getBoundingClientRect();
+      if (r && window.innerWidth > 0 &&
+          r.width > window.innerWidth * 0.55) continue;
+      let composerish = false;
+      node.querySelectorAll('button, [role="button"]')
+        .forEach(b => {
+          const l = (b.getAttribute &&
+            (b.getAttribute('aria-label') ||
+             b.getAttribute('title'))) || '';
+          if (/send|microphone|\bmic\b|dictat/i.test(l))
+            composerish = true;
+        });
+      if (composerish) continue;
+      return true;
+    }
+    return false;
+  };
   const findComposerEl = () => {
     const cands = [...document.querySelectorAll(
       'textarea, [contenteditable="true"], [contenteditable=""]')]
-      .filter(el => !isOurs(el) && el.getClientRects().length > 0);
+      .filter(el => !isOurs(el) && !rejectComposerCand(el) &&
+                    el.getClientRects().length > 0);
     if (!cands.length) return null;
     cands.sort((a, b) => b.getBoundingClientRect().bottom -
                          a.getBoundingClientRect().bottom);
