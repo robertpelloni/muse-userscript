@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.42
+// @version      3.43-diag
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -222,6 +222,29 @@
   // downward) — and is adopted as the new hold. Downward
   // unattributed moves are still restored: the defense
   // this script exists for is intact.
+  //
+  // v3.43-diag (Dec 22, ~00:37 EST — Robert, live on
+  // reloaded v3.42 with NOTHING streaming: "jumps to
+  // bottom" — the third consecutive live survival of a
+  // mechanism three source audits each proved real):
+  // this build changes NO behavior. It instruments the
+  // layer — scroller adoption, wheel/key routing with
+  // deltas and plans, every rule-2 branch with its inputs
+  // (growth, delta, attribution age, destination window,
+  // hold before/after), the programmatic-scroll overrides,
+  // rule-3 destination arming, the script’s own landings,
+  // and, via a last-processed-position tracker, position
+  // changes no script branch caused (flagged EXT), so an
+  // app pin is distinguishable from a script restore in
+  // one reading. Alt+L dumps the ring buffer to the
+  // console and an on-page panel. The readout is
+  // deliberately NOT a window.* handle: this script runs
+  // in Tampermonkey’s sandbox world and its window is not
+  // the page’s — the v3.41/v3.42 reports’ prescribed
+  // console readout (window.__museScroll337.state())
+  // cannot work from the page console, as Robert’s
+  // TypeError tonight proved. console.log crosses the
+  // boundary; the dump uses it, plus the panel.
   // ==================================================================
 
   // v3.6: storage access itself can THROW in some browser profiles
@@ -242,6 +265,159 @@
   const BOTTOM_PX = 80;       // "at the bottom" band (unchanged)
   const USER_GRACE_MS = 900;  // native-scroll attribution window
   const DEST_MS = 2500;       // tap-authorized destination window
+  // ---- v3.43-diag: scroll decision log ---------------------------
+  // Ring buffer of one-line entries: '#seq +T.TTs [tag] details'.
+  // dlog() must never throw into a handler and never moves the
+  // view; it only records. diagLastTop is the last position this
+  // layer processed (rule 2) or wrote (applyMove / adoption) on
+  // the defended scroller — a scroll event arriving at any other
+  // position is flagged EXT: the mover was native input, the
+  // browser (anchoring/animation), or the app, and the entries
+  // around it (input marks, attribution age, override calls)
+  // say which. A move THIS layer makes is always a rule2 /
+  // applyMove entry that says it wrote.
+  const DIAG_MAX = 400;
+  const diagLog = [];
+  let diagSeq = 0;
+  const diagT0 = Date.now();
+  let diagLastTop = null;
+  let diagOtherN = 0;
+  const dlog = (tag, msg) => {
+    try {
+      diagSeq++;
+      const t = ((Date.now() - diagT0) / 1000).toFixed(2);
+      diagLog.push('#' + diagSeq + ' +' + t + 's [' + tag + '] ' + msg);
+      if (diagLog.length > DIAG_MAX) diagLog.shift();
+    } catch (e) { /* logging must never break the layer */ }
+  };
+  const descEl = el => {
+    if (!el || el.nodeType !== 1) return String(el);
+    let d = el.tagName.toLowerCase();
+    if (el.id) d += '#' + el.id;
+    const cls = ((el.getAttribute && el.getAttribute('class')) || '')
+      .trim().split(/\s+/).filter(Boolean).slice(0, 3).join('.');
+    if (cls) d += '.' + cls;
+    return d;
+  };
+  const diagArgs = args => {
+    try {
+      return JSON.stringify(args, (k, v) =>
+        typeof v === 'function' ? '[fn]' : v).slice(0, 160);
+    } catch (e) { return '[unserializable]'; }
+  };
+  // Side-effect-free state readout (reads the cache directly;
+  // never adopts, never moves anything).
+  const diagStateLine = () => {
+    const cs = (csCache && csCache.isConnected) ? csCache : null;
+    const sinceUser = lastUserAt ? (Date.now() - lastUserAt) : -1;
+    const destIn = destUntil - Date.now();
+    let st = 'enabled=' + enabled +
+      ' holdTop=' + holdTop + ' holdH=' + holdH +
+      ' holdAtBottom=' + holdAtBottom +
+      ' sinceUserMs=' + (sinceUser < 0 ? 'never' : sinceUser) +
+      ' destInMs=' + (destIn > 0 ? destIn : 0) +
+      ' drag=' + dragScroll;
+    if (cs) st += ' scroller=' + descEl(cs) +
+      ' top=' + cs.scrollTop + ' H=' + cs.scrollHeight +
+      ' clientH=' + cs.clientHeight + ' maxTop=' + maxTop(cs);
+    else st += ' scroller(cache)=NONE';
+    return st;
+  };
+  const diagText = () =>
+    '[muse-diag] scroll decision log — v3.43-diag — ' +
+    diagLog.length + ' entries (cap ' + DIAG_MAX + ')\n' +
+    'state at dump: ' + diagStateLine() + '\n' +
+    '----\n' + diagLog.join('\n');
+  let diagPanel = null, diagPre = null;
+  const diagShowPanel = text => {
+    try {
+      if (!diagPanel) {
+        diagPanel = document.createElement('div');
+        diagPanel.setAttribute('data-muse-ui', 'scroll-diag');
+        diagPanel.style.cssText = 'position:fixed;top:12px;right:12px;' +
+          'z-index:2147483000;width:min(880px,94vw);max-height:88vh;' +
+          'display:flex;flex-direction:column;background:#111;color:#eee;' +
+          'border:1px solid #555;border-radius:8px;padding:10px;' +
+          'font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;' +
+          'box-shadow:0 8px 32px rgba(0,0,0,.5)';
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;gap:8px;align-items:center;' +
+          'margin-bottom:8px';
+        const title = document.createElement('span');
+        title.textContent = 'muse scroll diag — v3.43-diag';
+        title.style.cssText = 'font-weight:700;margin-right:auto';
+        bar.appendChild(title);
+        const mkBtn = (label, fn) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          b.style.cssText = 'background:#333;color:#eee;' +
+            'border:1px solid #666;border-radius:6px;' +
+            'padding:4px 10px;cursor:pointer;font:inherit';
+          b.addEventListener('click', fn);
+          return b;
+        };
+        bar.appendChild(mkBtn('Copy log', () => {
+          const text = diagPre ? diagPre.textContent : '';
+          const done = okk => toast(okk
+            ? 'diag log copied — paste it into the chat'
+            : 'copy failed — select the text in the panel, Ctrl+C');
+          if (navigator.clipboard && navigator.clipboard.writeText)
+            navigator.clipboard.writeText(text).then(
+              () => done(true), () => done(false));
+          else done(false);
+        }));
+        bar.appendChild(mkBtn('Clear', () => {
+          diagLog.length = 0;
+          dlog('diag', 'log cleared from the panel');
+          if (diagPre) diagPre.textContent = diagText();
+        }));
+        bar.appendChild(mkBtn('Close', () => {
+          diagPanel.style.display = 'none';
+        }));
+        diagPanel.appendChild(bar);
+        diagPre = document.createElement('pre');
+        diagPre.style.cssText = 'margin:0;overflow:auto;' +
+          'white-space:pre-wrap;word-break:break-word;' +
+          'user-select:text;-webkit-user-select:text';
+        diagPanel.appendChild(diagPre);
+        document.body.appendChild(diagPanel);
+      }
+      diagPre.textContent = text;
+      diagPanel.style.display = 'flex';
+    } catch (e) { /* the console dump already happened */ }
+  };
+  const diagDump = () => {
+    const text = diagText();
+    try { console.log(text); } catch (e) { /* ignore */ }
+    diagShowPanel(text);
+    dlog('diag', 'dump taken (' + diagLog.length + ' entries)');
+    return text;
+  };
+  window.addEventListener('keydown', e => {
+    if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+      e.preventDefault();
+      diagDump();
+    }
+  }, true);
+  try {
+    if (typeof GM_registerMenuCommand === 'function')
+      GM_registerMenuCommand('Muse: dump scroll diag log (Alt+L)',
+        () => diagDump());
+  } catch (e) { /* the menu command is a bonus path only */ }
+  // Script-world handle for this script's OWN modules only. It
+  // is NOT reachable from the page's DevTools console (sandbox
+  // world) — Robert's readout is Alt+L above. (The v3.41/v3.42
+  // reports prescribed window.__museScroll337.state() in the
+  // page console; that cannot work — flagged in this build's
+  // report as a defect in those instructions, not user error.)
+  window.__museScrollDiag = {
+    dump: diagDump,
+    clear: () => { diagLog.length = 0; dlog('diag', 'log cleared'); },
+    state: diagStateLine,
+    entries: () => diagLog.slice()
+  };
+  dlog('init', 'v3.43-diag capture live — Alt+L dumps the log');
+
 
   // ---- the conversation scroller --------------------------------
   // Composer-anchored identification (the v3.9 algorithm, copied
@@ -327,6 +503,10 @@
     holdTop = el.scrollTop;
     holdH = el.scrollHeight;
     holdAtBottom = nearBottom(el);
+    diagLastTop = el.scrollTop;
+    dlog('adopt', 'scroller=' + descEl(el) + ' top=' + el.scrollTop +
+      ' H=' + el.scrollHeight + ' clientH=' + el.clientHeight +
+      ' maxTop=' + maxTop(el) + ' atBottom=' + holdAtBottom);
   };
   const convScroller = () => {
     if (csCache && csCache.isConnected && styleScrollable(csCache))
@@ -346,7 +526,11 @@
   // one clamped assignment, then the hold re-bases on the landed
   // value (read back, because the browser clamps too).
   const applyMove = (el, top) => {
+    const diagFrom = el.scrollTop;
     el.scrollTop = clampTop(el, top);
+    diagLastTop = el.scrollTop;
+    dlog('applyMove', 'asked=' + top + ' from=' + diagFrom +
+      ' landed=' + el.scrollTop + ' H=' + el.scrollHeight);
     if (csCache !== el) adoptScroller(el);
     holdTop = el.scrollTop;
     holdH = el.scrollHeight;
@@ -496,8 +680,12 @@
       if (csA && e.target && e.target.nodeType === 1 &&
           (csA.contains(e.target) ||
            (e.target.closest &&
-            e.target.closest('[data-muse-ui="top-resume"]'))))
+            e.target.closest('[data-muse-ui="top-resume"]')))) {
         noteUser();
+        dlog('wheel-mark', 'wheel over the conversation — gesture marked');
+      } else if (csA) {
+        dlog('wheel-mark', 'wheel NOT marked (target outside the scroller)');
+      }
     }
     // v3.39 (Robert): wheel over the composer scrolls the
     // conversation — he should not have to click off the
@@ -509,16 +697,35 @@
     const t = (ce && e.target && e.target.nodeType === 1 &&
                (e.target === ce || ce.contains(e.target)))
       ? null : resolveTarget(e.target);
-    if (t === PASS) return;
+    if (t === PASS) {
+      dlog('wheel', 'dy=' + e.deltaY + ' PASS (own UI / dialog / sidebar)' +
+        ' — untouched');
+      return;
+    }
     const cs = convScroller();
-    if (!cs) return;
-    if (t && t !== cs) return; // another scroller: native, untouched
+    if (!cs) {
+      dlog('wheel', 'dy=' + e.deltaY + ' NO SCROLLER FOUND — module inert');
+      return;
+    }
+    if (t && t !== cs) {
+      dlog('wheel', 'dy=' + e.deltaY + ' target is another scroller (' +
+        descEl(t) + ') — native, untouched');
+      return; // another scroller: native, untouched
+    }
     let d = e.deltaY;
     if (e.deltaMode === 1) d *= linePx(cs);        // lines -> pixels
     else if (e.deltaMode === 2) d *= cs.clientHeight; // pages
     // v3.38: plan first, capture only a move that lands somewhere.
     const target = plannedTop(cs, d);
-    if (target === null) { dropIfDegenerate(cs); return; }
+    if (target === null) {
+      dlog('wheel', 'dy=' + e.deltaY + ' scaled=' + d + ' plan=null' +
+        ' (boundary in direction of travel, or degenerate scroller)' +
+        ' top=' + cs.scrollTop + ' — passed through untouched');
+      dropIfDegenerate(cs);
+      return;
+    }
+    dlog('wheel', 'dy=' + e.deltaY + ' scaled=' + d + ' CAPTURED plan=' +
+      target + ' from top=' + cs.scrollTop);
     e.preventDefault();
     e.stopPropagation();
     applyMove(cs, target);
@@ -541,20 +748,39 @@
       // Through v3.39 the pass returned before any
       // noteUser, so rule 2 restored against it: bounce.
       noteUser();
+      dlog('key', e.key + ' pressed (focus=' + descEl(e.target) +
+        ') — gesture marked before routing');
       // v3.39: modified page keys are the user's own chords
       // — Ctrl/Meta (browser chords), Shift (selection
       // in an editable) — and are never intercepted.
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (keyContextPasses(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        dlog('key', e.key + ' modified chord — passed through');
+        return;
+      }
+      if (keyContextPasses(e.target)) {
+        dlog('key', e.key + ' context passes (keys belong to another' +
+          ' control/scroller) — native scroll, marked');
+        return;
+      }
       const cs = convScroller();
-      if (!cs) return;
+      if (!cs) {
+        dlog('key', e.key + ' NO SCROLLER FOUND — module inert');
+        return;
+      }
       const step = cs.clientHeight; // one page, from the geometry
       // v3.38: same plan-first rule as wheel — at the boundary, or
       // on a degenerate scroller, the key is NOT eaten; it passes
       // through to native scrolling untouched.
       const target = plannedTop(cs,
         e.key === 'PageDown' ? step : -step);
-      if (target === null) { dropIfDegenerate(cs); return; }
+      if (target === null) {
+        dlog('key', e.key + ' plan=null (boundary/degenerate) top=' +
+          cs.scrollTop + ' — key NOT eaten, passes through');
+        dropIfDegenerate(cs);
+        return;
+      }
+      dlog('key', e.key + ' CAPTURED plan=' + target + ' from top=' +
+        cs.scrollTop);
       e.preventDefault();
       e.stopPropagation();
       applyMove(cs, target);
@@ -566,7 +792,10 @@
     // the hold attributes the scroll that follows to him.
     // v3.40: the marking no longer skips pass contexts —
     // that native scroll is his, in any context.
-    if (NAV_KEYS.indexOf(e.key) !== -1) noteUser();
+    if (NAV_KEYS.indexOf(e.key) !== -1) {
+      noteUser();
+      dlog('key', e.key + ' (nav key, never intercepted) — gesture marked');
+    }
   }, true);
 
   // ---- rule 1 (native half): scrollbar + touch are never fought --
@@ -574,9 +803,15 @@
     if (!enabled || !e.isTrusted) return;
     const cs = convScroller();
     if (!cs || !e.target) return;
-    if (e.target === cs) { dragScroll = true; noteUser(); }
-    else if (e.target.nodeType === 1 && cs.contains(e.target))
+    if (e.target === cs) {
+      dragScroll = true;
+      noteUser();
+      dlog('mouse', 'mousedown on the scroller itself (scrollbar drag?) — marked');
+    }
+    else if (e.target.nodeType === 1 && cs.contains(e.target)) {
       noteUser(); // a press inside the chat (selection, drags)
+      dlog('mouse', 'mousedown inside the conversation — marked');
+    }
   }, true);
   window.addEventListener('mouseup', () => {
     if (dragScroll) { dragScroll = false; noteUser(); }
@@ -609,11 +844,34 @@
     const el = e.target;
     if (!el || el.nodeType !== 1) return;
     const cs = convScroller();
-    if (!cs || el !== cs) return;
+    if (!cs || el !== cs) {
+      // v3.43-diag telemetry only: a DIFFERENT large element
+      // scrolling while this layer defends cs is the
+      // mis-pick signature — record it (throttled).
+      if (cs && el.scrollHeight > 2000 && el.clientHeight > 200) {
+        diagOtherN++;
+        if (diagOtherN % 50 === 1)
+          dlog('scroll-other', descEl(el) + ' scrolled to ' +
+            el.scrollTop + ' (H=' + el.scrollHeight + ') — NOT the' +
+            ' defended scroller; count=' + diagOtherN);
+      }
+      return;
+    }
+    const dExt = diagLastTop === null || el.scrollTop !== diagLastTop;
+    const dFrom = diagLastTop;
+    const dSinceUser = lastUserAt ? Date.now() - lastUserAt : -1;
+    const dDestIn = destUntil - Date.now();
     if (userAttributed()) {
+      const pTop = holdTop, pH = holdH, pBot = holdAtBottom;
       holdTop = el.scrollTop;
       holdH = el.scrollHeight;
       holdAtBottom = nearBottom(el);
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'ATTRIBUTED re-base: top ' + dFrom + ' -> ' +
+        el.scrollTop + (dExt ? ' EXT' : '') + ' sinceUserMs=' +
+        dSinceUser + ' destInMs=' + (dDestIn > 0 ? dDestIn : 0) +
+        ' drag=' + dragScroll + ' hold ' + pTop + '/' + pH + '/' +
+        pBot + ' -> ' + holdTop + '/' + holdH + '/' + holdAtBottom);
       return;
     }
     if (holdAtBottom) {
@@ -632,17 +890,29 @@
       // answers movement at or below the defended position,
       // which is the growth-following it exists for.
       if (el.scrollTop < holdTop - 2) {
+        const pTop = holdTop;
         holdTop = el.scrollTop;
         holdH = el.scrollHeight;
         holdAtBottom = nearBottom(el);
+        diagLastTop = el.scrollTop;
+        dlog('rule2', 'GLUE-ADOPT-UP: top ' + dFrom + ' -> ' +
+          el.scrollTop + (dExt ? ' EXT' : '') + ' sinceUserMs=' +
+          dSinceUser + ' hold was ' + pTop + ' (bottom glue)' +
+          ' — escape adopted');
         return;
       }
       // The defended position IS the bottom: stay glued to it as
       // content grows; never restore upward to a stale pixel.
       const mt = maxTop(el);
-      if (el.scrollTop !== mt) el.scrollTop = mt;
+      const glueFrom = el.scrollTop;
+      const glueWrote = glueFrom !== mt;
+      if (glueWrote) el.scrollTop = mt;
       holdTop = mt;
       holdH = el.scrollHeight;
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'GLUE-SNAP: top ' + glueFrom + ' -> ' + el.scrollTop +
+        (dExt ? ' EXT' : '') + ' sinceUserMs=' + dSinceUser +
+        ' wrote=' + glueWrote + ' (bottom glue follows growth)');
       return;
     }
     const growth = el.scrollHeight - holdH;
@@ -651,6 +921,10 @@
       // No movement: silent growth below (appends). Refresh
       // the height bookkeeping for later signatures.
       holdH = el.scrollHeight;
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'NO-MOVE: top=' + el.scrollTop + ' growth=' + growth +
+        (dExt ? ' EXT' : '') + ' sinceUserMs=' + dSinceUser +
+        ' — height bookkeeping refreshed to ' + holdH);
       return;
     }
     if (growth !== 0 && Math.abs(delta - growth) <= 2) {
@@ -659,6 +933,10 @@
       holdTop = el.scrollTop;
       holdH = el.scrollHeight;
       holdAtBottom = nearBottom(el);
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'COMP-EXACT adopt: top ' + dFrom + ' -> ' +
+        el.scrollTop + (dExt ? ' EXT' : '') + ' growth=' + growth +
+        ' delta=' + delta + ' sinceUserMs=' + dSinceUser);
       return;
     }
     if (growth > 0 && delta > 0 && delta <= growth + 2 &&
@@ -669,6 +947,10 @@
       holdTop = el.scrollTop;
       holdH = el.scrollHeight;
       holdAtBottom = nearBottom(el);
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'COMP-BOUNDED adopt: top ' + dFrom + ' -> ' +
+        el.scrollTop + (dExt ? ' EXT' : '') + ' growth=' + growth +
+        ' delta=' + delta + ' sinceUserMs=' + dSinceUser);
       return;
     }
     if (delta < 0) {
@@ -693,9 +975,20 @@
       holdTop = el.scrollTop;
       holdH = el.scrollHeight;
       holdAtBottom = nearBottom(el);
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'ADOPT-UP (v3.42 branch): top ' + dFrom + ' -> ' +
+        el.scrollTop + (dExt ? ' EXT' : '') + ' growth=' + growth +
+        ' delta=' + delta + ' sinceUserMs=' + dSinceUser);
       return;
     }
-    if (el.scrollTop !== holdTop) el.scrollTop = holdTop;
+    const restoreFrom = el.scrollTop;
+    const restoreWrote = restoreFrom !== holdTop;
+    if (restoreWrote) el.scrollTop = holdTop;
+    diagLastTop = el.scrollTop;
+    dlog('rule2', 'RESTORE: top ' + restoreFrom + ' -> ' + el.scrollTop +
+      (dExt ? ' EXT' : '') + ' growth=' + growth + ' delta=' + delta +
+      ' sinceUserMs=' + dSinceUser + ' holdTop=' + holdTop +
+      ' wrote=' + restoreWrote + ' — THE SCRIPT MOVED THE VIEW BACK');
   }, true);
 
 
@@ -716,14 +1009,28 @@
   const destAuthorized = () => Date.now() < destUntil;
   const origScrollTo = PageElement.prototype.scrollTo;
   PageElement.prototype.scrollTo = function (...args) {
-    if (enabled && !destAuthorized() && this === convScroller())
+    if (enabled && !destAuthorized() && this === convScroller()) {
+      dlog('override', 'scrollTo SWALLOWED args=' + diagArgs(args) +
+        ' top=' + this.scrollTop);
       return;
+    }
+    if (this === csCache)
+      dlog('override', 'scrollTo passed on the scroller args=' +
+        diagArgs(args) + ' destAuthorized=' + destAuthorized() +
+        ' enabled=' + enabled);
     return origScrollTo.apply(this, args);
   };
   const origScrollBy = PageElement.prototype.scrollBy;
   PageElement.prototype.scrollBy = function (...args) {
-    if (enabled && !destAuthorized() && this === convScroller())
+    if (enabled && !destAuthorized() && this === convScroller()) {
+      dlog('override', 'scrollBy SWALLOWED args=' + diagArgs(args) +
+        ' top=' + this.scrollTop);
       return;
+    }
+    if (this === csCache)
+      dlog('override', 'scrollBy passed on the scroller args=' +
+        diagArgs(args) + ' destAuthorized=' + destAuthorized() +
+        ' enabled=' + enabled);
     return origScrollBy.apply(this, args);
   };
   const origIntoView = PageElement.prototype.scrollIntoView;
@@ -733,8 +1040,16 @@
       // contains() includes the element itself: a scrollIntoView
       // aimed at the scroller or anything inside it would move
       // the conversation — held off unless authorized.
-      if (cs && cs.contains(this)) return;
+      if (cs && cs.contains(this)) {
+        dlog('override', 'scrollIntoView SWALLOWED target=' +
+          descEl(this) + ' args=' + diagArgs(args));
+        return;
+      }
     }
+    if (csCache && (this === csCache || csCache.contains(this)))
+      dlog('override', 'scrollIntoView passed (target in scroller)' +
+        ' target=' + descEl(this) + ' destAuthorized=' +
+        destAuthorized() + ' enabled=' + enabled);
     return origIntoView.apply(this, args);
   };
 
@@ -813,10 +1128,16 @@
     if (BOTTOM_RE.test(lab) || /new messages/i.test(lab) ||
         isBottomControl(e.target) || isChoiceControl(e.target)) {
       destUntil = Date.now() + DEST_MS;
+      dlog('rule3', 'destination window ARMED by click label="' +
+        lab.slice(0, 60) + '" (bottom / choice classifier)');
       return;
     }
     const cs = convScroller();
-    if (cs && cs.contains(btn)) destUntil = Date.now() + DEST_MS;
+    if (cs && cs.contains(btn)) {
+      destUntil = Date.now() + DEST_MS;
+      dlog('rule3', 'destination window ARMED by click inside the' +
+        ' conversation label="' + lab.slice(0, 60) + '"');
+    }
   }, true);
 
   // Route changes replace the conversation: drop the cache so the
@@ -824,6 +1145,7 @@
   document.addEventListener('muse-route-change', () => {
     csCache = null;
     dragScroll = false;
+    dlog('route', 'route change — scroller cache dropped');
   });
 
   function toast(msg) {
@@ -850,6 +1172,7 @@
       holdAtBottom = nearBottom(csCache);
     }
     toast('scroll control: ' + (enabled ? 'ON' : 'OFF'));
+    dlog('toggle', 'scroll control ' + (enabled ? 'ON' : 'OFF'));
   };
 
   // The toolbox's jumps land through here: a tap on the script's
@@ -859,6 +1182,8 @@
     land: (el, top) => {
       if (!el) return;
       const cs = convScroller();
+      dlog('land', 'land() called top=' + top + ' onScroller=' +
+        !!(cs && el === cs));
       if (cs && el === cs) { applyMove(el, top); noteUser(); }
       else el.scrollTop = top;
     },
@@ -869,9 +1194,12 @@
                     lastUserAt, dragScroll,
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.42) ready');
+    console.info('[muse] module scroll control (v3.43-diag) ready');
+    console.info('[muse] DIAG BUILD (no behavior change vs v3.42): ' +
+      'after a jump to bottom, press Alt+L to dump the scroll ' +
+      'decision log — console + on-page panel with a Copy button.');
   } catch (e) {
-    console.error('[muse] module scroll control (v3.42) init failed:', e);
+    console.error('[muse] module scroll control (v3.43-diag) init failed:', e);
   }
 })();
 
