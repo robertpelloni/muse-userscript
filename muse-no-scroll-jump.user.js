@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.47
+// @version      3.48
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves. (v3.48) The preview layer can also be summoned on demand (a chip while you are scrolled up, or the Tampermonkey menu) and scrolled up through everything the main list has loaded, paging older messages in as clones; and every clone is keyed to its source message’s identity, so a message the app re-renders can never appear in the layer twice.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -463,7 +463,7 @@
     state: diagStateLine,
     entries: () => diagLog.slice()
   };
-  dlog('init', 'v3.47 capture live — Alt+L dumps the log');
+  dlog('init', 'v3.48 capture live — Alt+L dumps the log');
 
 
   // ---- the conversation scroller --------------------------------
@@ -1737,10 +1737,13 @@
                     geom: csReversed ? 'reversed' : 'standard',
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.47) ready');
-    console.info('[muse] v3.47: catch-up bar (skipped count, ' +
-      'bookmark, read-down-to-here) and the send overlay ' +
-      'ride on the v3.46 scroll layer — PgUp/PgDn are ' +
+    console.info('[muse] module scroll control (v3.48) ready');
+    console.info('[muse] v3.48: the catch-up preview can ' +
+      'be summoned on demand, scrolled up through the ' +
+      'loaded history, and never shows a message twice ' +
+      '(identity-keyed clones); the catch-up bar and ' +
+      'send overlay ride on the v3.46 scroll layer — ' +
+      'PgUp/PgDn are ' +
       'physics kicks ' +
       '(Tampermonkey menu switches spring / expo / jello / ' +
       'off), panels can no longer relayout your reading ' +
@@ -3969,8 +3972,13 @@
   let cuDismissed = null;   // {count, topKey} bar dismissal
   let cuLastCount = 0;      // last computed skipped count
   let cuBarSig = '';        // last rendered bar signature
-  const cuOverlay = { active: false, els: null, hashes: null,
-    entries: new Map(), box: null, list: null };
+  // v3.48: entries are keyed by source-message IDENTITY
+  // (see cuComputeIds), baseCount is the per-hash
+  // baseline snapshot, and .manual marks a summoned
+  // layer (exempt from the reached-bottom dismiss).
+  const cuOverlay = { active: false, manual: false,
+    entries: new Map(), baseCount: new Map(),
+    capLogged: false, box: null, list: null };
 
   const cuMsgs = () => {
     const msgs = findMessages();
@@ -4189,18 +4197,56 @@
     cuBarSig = '';
   };
 
-  // ---- the send overlay ----------------------------------------------
+  // ---- the send overlay --------------------------------------------------
   // Docked above the composer, position:fixed, its own
-  // internal scroll. It renders CLONES of the new
-  // messages (his send + the replies), never the live
-  // nodes, so the main history is not reparented or
-  // measured — the approvals-panel lesson: overlays
-  // must not touch the scroller's geometry. Clones are
-  // inert: interactive descendants are disabled and
-  // pointer-events:none, so a cloned card can never be
-  // mistaken for a live control. A click anywhere on
-  // the layer dismisses it. Streaming growth re-clones
-  // the entry in place.
+  // internal scroll. It renders CLONES of messages,
+  // never the live nodes, so the main history is not
+  // reparented or measured — the approvals-panel
+  // lesson: overlays must not touch the scroller's
+  // geometry. Clones are inert: interactive descendants
+  // are disabled and pointer-events:none, so a cloned
+  // card can never be mistaken for a live control. A
+  // click anywhere on the layer dismisses it.
+  //
+  // v3.48: every clone is keyed to its source message's
+  // IDENTITY — the msgKey text-hash plus the message's
+  // occurrence ordinal among same-hash messages — never
+  // to the DOM element. v3.47 keyed by element (WeakSet
+  // + element-keyed Map) with a hash guard that only
+  // snapshotted the baseline, so a post-baseline message
+  // the app re-rendered under a fresh element (the
+  // optimistic-echo swap, a streaming node swap) was
+  // cloned a second time while its first clone stayed
+  // — Robert's "double message in preview panel"
+  // (Dec 23 ~04:27 EST). Here a re-rendered element
+  // rebinds to the existing clone, a streaming update
+  // replaces the clone in place, and a clone whose
+  // source identity has left the loaded list is pruned:
+  // one clone per source message, by construction.
+  const CU_OVL_PAGE = 12;  // messages per window page
+  const CU_OVL_MAX = 300;  // cap on total clones while paging
+  // Identity for every loaded message, in list order:
+  // id = textHash + '#' + occurrence ordinal.
+  const cuComputeIds = msgs => {
+    const byEl = new Map(), byId = new Map(), counts = new Map();
+    msgs.forEach((el, idx) => {
+      const k = keyOf(el);
+      const hash = k ? k.split(':')[0] : 'idx' + idx;
+      const ord = (counts.get(hash) || 0) + 1;
+      counts.set(hash, ord);
+      const id = hash + '#' + ord;
+      byEl.set(el, id);
+      byId.set(id, { el, idx, hash, ord });
+    });
+    return { byEl, byId, counts };
+  };
+  const cuOverlayReset = () => {
+    cuOverlay.entries.clear();
+    cuOverlay.baseCount = new Map();
+    cuOverlay.manual = false;
+    cuOverlay.capLogged = false;
+    if (cuOverlay.list) cuOverlay.list.innerHTML = '';
+  };
   const cuEnsureOverlay = () => {
     if (cuOverlay.box && cuOverlay.box.isConnected)
       return cuOverlay.box;
@@ -4220,7 +4266,7 @@
     label.textContent = '▸ live — your message & the reply ' +
       '(click to dismiss)';
     label.style.cssText = 'margin-right:auto;opacity:.85';
-    const x = chipBtn('\u2715');
+    const x = chipBtn('✕');
     x.setAttribute('data-muse-ui', 'catchup-overlay-x');
     head.appendChild(label);
     head.appendChild(x);
@@ -4228,6 +4274,16 @@
     list.setAttribute('data-muse-ui', 'catchup-overlay-list');
     list.style.cssText = 'overflow-y:auto;max-height:34vh;' +
       'padding:8px 10px;scroll-behavior:smooth';
+    // v3.48: scrolling to the top of the layer's own
+    // list pages older messages in as clones. The wheel
+    // itself is never intercepted — the layer hangs on
+    // document.body, outside the conversation scroller,
+    // so the scroll module's target-scoped capture does
+    // not see it; the layer scrolls natively, the main
+    // view never moves.
+    list.addEventListener('scroll', () => {
+      if (list.scrollTop <= 40) cuPageOlder();
+    });
     box.appendChild(head);
     box.appendChild(list);
     box.addEventListener('click', () =>
@@ -4259,35 +4315,127 @@
     c.dataset.cuText = cleanText(el);
     return c;
   };
+  const cuShowTopNote = () => {
+    if (!cuOverlay.list) return;
+    if (cuOverlay.list.querySelector(
+      '[data-muse-ui="catchup-overlay-note"]')) return;
+    const n = document.createElement('div');
+    n.setAttribute('data-muse-ui', 'catchup-overlay-note');
+    n.style.cssText = 'text-align:center;opacity:.65;' +
+      'padding:2px 0 6px';
+    n.textContent = '— start of the loaded history — ' +
+      'older messages load in the main view';
+    cuOverlay.list.insertBefore(n, cuOverlay.list.firstChild);
+    cuLog('overlay reached the start of the loaded history');
+  };
+  // Page the next older page of loaded messages into
+  // the layer as clones, prepend-anchored: his scroll
+  // position INSIDE the layer rides over the inserted
+  // height, so paging never jumps him within the layer
+  // either. Stops at the oldest loaded message (the
+  // note) and at the clone cap. The main list's own
+  // lazy-load scrolls the main scroller — the layer
+  // never calls it; unloaded history is out of reach
+  // by design, and the note says so.
+  const cuPageOlder = () => {
+    if (!cuOverlay.active || !cuOverlay.list) return 0;
+    const msgs = cuMsgs();
+    if (!msgs.length) return 0;
+    const ids = cuComputeIds(msgs);
+    let topIdx = msgs.length;
+    cuOverlay.entries.forEach((rec, id) => {
+      const info = ids.byId.get(id);
+      if (info && info.idx < topIdx) topIdx = info.idx;
+      else if (rec.el) {
+        const j = msgs.indexOf(rec.el);
+        if (j >= 0 && j < topIdx) topIdx = j;
+      }
+    });
+    if (topIdx <= 0) { cuShowTopNote(); return 0; }
+    if (cuOverlay.entries.size >= CU_OVL_MAX) {
+      if (!cuOverlay.capLogged) {
+        cuOverlay.capLogged = true;
+        cuLog('overlay page-in stopped at the ' +
+          CU_OVL_MAX + '-clone cap');
+      }
+      return 0;
+    }
+    const from = Math.max(0, topIdx - CU_OVL_PAGE);
+    const list = cuOverlay.list;
+    const prevH = list.scrollHeight, prevTop = list.scrollTop;
+    const frag = document.createDocumentFragment();
+    let added = 0;
+    for (let i = from; i < topIdx; i++) {
+      const el = msgs[i];
+      const id = ids.byEl.get(el);
+      if (cuOverlay.entries.has(id)) continue;
+      const c = cuCloneFor(el);
+      frag.appendChild(c);
+      cuOverlay.entries.set(id,
+        { el, clone: c, text: cleanText(el) });
+      added++;
+    }
+    const firstClone = list.querySelector('[data-cu-text]');
+    if (firstClone) list.insertBefore(frag, firstClone);
+    else list.appendChild(frag);
+    list.scrollTop = prevTop + (list.scrollHeight - prevH);
+    if (added) cuLog('overlay paged in ' + added +
+      ' older messages (window top: message ' + from + ')');
+    if (from === 0) cuShowTopNote();
+    return added;
+  };
   const cuOverlaySync = msgs => {
     if (!cuOverlay.active) return;
     cuEnsureOverlay();
     cuPlaceOverlay();
     cuOverlay.box.style.display = 'block';
+    const ids = cuComputeIds(msgs);
     let added = 0;
     msgs.forEach(el => {
-      if (cuOverlay.els.has(el)) {
-        // already baselined or already mirrored: check
-        // a mirrored entry for streaming growth
-        const c = cuOverlay.entries.get(el);
-        if (c && c.dataset.cuText !== cleanText(el)) {
+      const id = ids.byEl.get(el);
+      const info = ids.byId.get(id);
+      const rec = cuOverlay.entries.get(id);
+      if (rec) {
+        if (rec.el !== el) {
+          // The app re-rendered this source message
+          // under a fresh element: same message — merge
+          // into the existing clone, never a second one.
+          rec.el = el;
+          cuLog('overlay dedupe: ' + id + ' re-rendered ' +
+            'under a fresh element — merged into its clone');
+        }
+        const now = cleanText(el);
+        if (rec.text !== now) {
+          // Streaming growth: replace the clone in place.
           const fresh = cuCloneFor(el);
-          c.replaceWith(fresh);
-          cuOverlay.entries.set(el, fresh);
+          rec.clone.replaceWith(fresh);
+          rec.clone = fresh;
+          rec.text = now;
         }
         return;
       }
-      const k = keyOf(el);
-      const hash = k ? k.split(':')[0] : '';
-      if (hash && cuOverlay.hashes.has(hash)) {
-        cuOverlay.els.add(el); // a re-render of an old message
-        return;
-      }
+      if (info.ord <= (cuOverlay.baseCount.get(info.hash) || 0))
+        return; // baselined at open: not the layer's news
       const c = cuCloneFor(el);
       cuOverlay.list.appendChild(c);
-      cuOverlay.entries.set(el, c);
-      cuOverlay.els.add(el);
+      cuOverlay.entries.set(id,
+        { el, clone: c, text: cleanText(el) });
       added++;
+    });
+    // Prune clones whose source message has left the
+    // loaded list: after the pass, an entry survives
+    // only if its element still computes to its own
+    // identity. (A changed-text swap at the tail is
+    // pruned here and re-cloned by the arrival branch
+    // above in the same pass order — the pass runs
+    // arrivals first, so the count never doubles.)
+    [...cuOverlay.entries].forEach(([id, rec]) => {
+      if (ids.byEl.get(rec.el) !== id) {
+        rec.clone.remove();
+        cuOverlay.entries.delete(id);
+        cuLog('overlay dedupe: pruned the clone of ' + id +
+          ' — its source element left the list');
+      }
     });
     if (added && cuOverlay.list)
       cuOverlay.list.scrollTop = cuOverlay.list.scrollHeight;
@@ -4295,41 +4443,32 @@
   const cuDismissOverlay = why => {
     if (!cuOverlay.active && !cuOverlay.box) return;
     cuOverlay.active = false;
-    cuOverlay.entries.clear();
-    if (cuOverlay.list) cuOverlay.list.innerHTML = '';
+    cuOverlayReset();
     if (cuOverlay.box) cuOverlay.box.style.display = 'none';
     cuLog('overlay dismissed (' + why + ')');
   };
   // A send while reading up: baseline the current DOM,
   // then mirror everything new into the layer. A send
-  // at the bottom is ordinary — no layer, no state.
+  // at the bottom is ordinary — no layer, no state. A
+  // send while the layer is already open needs no
+  // re-baseline under identity keying: arrivals are
+  // recognized by identity and what is mirrored stays
+  // mirrored (v3.47's second-send re-baseline is gone).
   const cuNoteSend = () => {
     const s = scrollerEl();
     if (!s) return;
+    if (cuOverlay.active) {
+      cuLog('send while the preview is open — the ' +
+        'exchange mirrors into it');
+      return;
+    }
     if (cuNearBottom(s)) {
       cuLog('send at the bottom — no overlay');
       return;
     }
     const msgs = cuMsgs();
-    if (cuOverlay.active && cuOverlay.els) {
-      // A second send while the layer is up: keep what
-      // is already mirrored, baseline everything else.
-      msgs.forEach(m => {
-        if (cuOverlay.entries.has(m)) return;
-        cuOverlay.els.add(m);
-        const k = keyOf(m);
-        if (k) cuOverlay.hashes.add(k.split(':')[0]);
-      });
-      cuLog('overlay re-baselined on a second send');
-      return;
-    }
-    cuOverlay.els = new WeakSet(msgs);
-    cuOverlay.hashes = new Set(msgs.map(m => {
-      const k = keyOf(m);
-      return k ? k.split(':')[0] : '';
-    }));
-    cuOverlay.entries.clear();
-    if (cuOverlay.list) cuOverlay.list.innerHTML = '';
+    cuOverlayReset();
+    cuOverlay.baseCount = cuComputeIds(msgs).counts;
     cuOverlay.active = true;
     cuEnsureOverlay();
     cuPlaceOverlay();
@@ -4337,6 +4476,78 @@
     cuLog('overlay shown — send while reading up (' +
       msgs.length + ' messages baselined)');
   };
+  // Summon on demand (Robert, Dec 23, 2026 ~04:27 EST:
+  // "yes summon on demand and be able to scroll up
+  // arbitrarily inside it, it's perfect, i love it"):
+  // open the layer whenever he calls for it — the chip
+  // below or the Tampermonkey menu — populated with
+  // the newest page of messages, whether or not
+  // anything just arrived. A summoned layer is MANUAL:
+  // the reached-the-bottom auto-dismiss that retires a
+  // send-opened layer does not retire his (the tick
+  // checks .manual); it stays until he dismisses it.
+  const cuSummon = () => {
+    const msgs = cuMsgs();
+    if (!msgs.length) {
+      toast('▸ live preview: no messages to show yet');
+      return false;
+    }
+    cuOverlayReset();
+    cuOverlay.baseCount = cuComputeIds(msgs).counts;
+    cuOverlay.active = true;
+    cuOverlay.manual = true;
+    cuEnsureOverlay();
+    cuPlaceOverlay();
+    cuOverlay.box.style.display = 'block';
+    const ids = cuComputeIds(msgs);
+    const from = Math.max(0, msgs.length - CU_OVL_PAGE);
+    const frag = document.createDocumentFragment();
+    let shown = 0;
+    for (let i = from; i < msgs.length; i++) {
+      const el = msgs[i];
+      const c = cuCloneFor(el);
+      frag.appendChild(c);
+      cuOverlay.entries.set(ids.byEl.get(el),
+        { el, clone: c, text: cleanText(el) });
+      shown++;
+    }
+    cuOverlay.list.appendChild(frag);
+    cuOverlay.list.scrollTop = cuOverlay.list.scrollHeight;
+    cuLog('overlay summoned on demand (' + shown +
+      ' newest messages shown)');
+    toast('▸ live preview — scroll up inside it for ' +
+      'older messages; click it to dismiss');
+    return true;
+  };
+  // The summon chip: a small persistent control in the
+  // bar's family (makeChip), shown while he is off the
+  // bottom and the layer is closed — one tap opens the
+  // preview. It stacks under the skipped bar when the
+  // bar is up. It never scrolls anything by itself.
+  const cuSummonChipEl = () => makeChip('catchup-summon',
+    'left:50%;transform:translateX(-50%);top:46px;');
+  const cuRenderSummonChip = () => {
+    const chip = cuSummonChipEl();
+    if (!chip.dataset.cuBuilt) {
+      chip.dataset.cuBuilt = '1';
+      const b = chipBtn('▸ live preview');
+      b.setAttribute('data-muse-ui', 'catchup-summon-btn');
+      b.addEventListener('click', () => cuSummon());
+      chip.appendChild(b);
+    }
+    const s = scrollerEl();
+    const show = !!s && !cuOverlay.active && !cuNearBottom(s);
+    if (!show) { chip.style.display = 'none'; return; }
+    const bar = document.querySelector(
+      '[data-muse-ui="catchup-bar"]');
+    const barUp = !!(bar && bar.style.display !== 'none');
+    chip.style.top = barUp ? '96px' : '46px';
+    chip.style.display = 'flex';
+  };
+  setInterval(() => {
+    try { cuRenderSummonChip(); }
+    catch (e) { /* the chip must never break the layer */ }
+  }, CU_TICK_MS);
   // Send detection: the v3.39 focus module's proven
   // pattern — Enter (no shift) inside the composer, or
   // a click on a send-labelled control inside the
@@ -4372,13 +4583,17 @@
   const cuTick = () => {
     const ck = convKey();
     if (ck !== cuCk) {
+      // v3.48: the first tick only initializes cuCk;
+      // it is not a conversation change and must not
+      // dismiss a layer summoned in the first second.
+      const cuHadPrev = cuCk !== null;
       cuCk = ck;
       const saved = store.catchup[ck] || {};
       cuBookmarkKey = saved.bookmarkKey || null;
       cuBookmarkOff = saved.off || 0;
       cuAway = null;
       cuDismissed = null;
-      cuDismissOverlay('conversation change');
+      if (cuHadPrev) cuDismissOverlay('conversation change');
       cuHideBar();
     }
     const s = scrollerEl();
@@ -4395,7 +4610,9 @@
         off: el.getBoundingClientRect().top -
           s.getBoundingClientRect().top };
     }
-    if (atBottom && cuOverlay.active)
+    // v3.48: a SUMMONED layer is manual — reaching the
+    // bottom retires only a send-opened layer.
+    if (atBottom && cuOverlay.active && !cuOverlay.manual)
       cuDismissOverlay('reached the bottom');
     if (cuOverlay.active) cuOverlaySync(msgs);
     cuPaintBookmark(msgs);
@@ -4416,6 +4633,7 @@
     state: () => ({ conv: cuCk, bookmarkKey: cuBookmarkKey,
       unreadBelow: cuLastCount, awayKey: cuAway && cuAway.key,
       overlayActive: cuOverlay.active,
+      overlayManual: cuOverlay.manual,
       overlayCount: cuOverlay.entries.size,
       barVisible: (() => {
         const c = document.querySelector(
@@ -4426,6 +4644,9 @@
     setReadHere: () => cuSetReadHere(),
     jumpBack: () => cuJumpBack(),
     noteSend: () => cuNoteSend(),
+    summon: () => cuSummon(),
+    pageOlder: () => cuPageOlder(),
+    overlayIds: () => [...cuOverlay.entries.keys()],
     dismissOverlay: () => cuDismissOverlay('handle'),
     tick: () => cuTick(),
     isReadAt: i => {
@@ -4433,6 +4654,9 @@
       return m[i] ? isRead(m[i], dwellFor()) : null;
     }
   };
+
+  // v3.48: the same handle under its own version name.
+  window.__museCatchup348 = window.__museCatchup347;
 
   // ---- jump-to-last-unread pill, at the TOP (v3.33) ------------------
   // Robert (Dec 20): "dont autojump ever, just make it a user
@@ -5964,6 +6188,7 @@
     GM_registerMenuCommand('🔖 Set bookmark (catch-up)', () => cuSetBookmark());
     GM_registerMenuCommand('↩ Jump back to bookmark', () => cuJumpBack());
     GM_registerMenuCommand('✓ Set read down to here', () => cuSetReadHere());
+    GM_registerMenuCommand('▸ Summon the live preview (catch-up)', () => cuSummon());
     GM_registerMenuCommand('🔍 Review missed messages', () => startReviewPass());
     GM_registerMenuCommand('💾 Save preset from composer', savePreset);
     GM_registerMenuCommand('📤 Export presets/sessions/dwell', doExport);
