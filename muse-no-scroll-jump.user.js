@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.45
+// @version      3.46
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -460,7 +460,7 @@
     state: diagStateLine,
     entries: () => diagLog.slice()
   };
-  dlog('init', 'v3.45 capture live — Alt+L dumps the log');
+  dlog('init', 'v3.46 capture live — Alt+L dumps the log');
 
 
   // ---- the conversation scroller --------------------------------
@@ -711,8 +711,276 @@
       csCache = null;
   };
 
+  // ---- v3.46: THE PHYSICS LAYER (Robert, Dec 23 ~00:55 EST) --
+  // "make it like slippery bouncy and decel to a stop lets
+  // try various easing techniques, pgup/down should just
+  // really push it about a paragraph's worth of content,
+  // and each keypress adds another physics kick to the
+  // action" + "bounce off the bottom like a rubberband
+  // jello slinky ball".
+  //
+  // MODEL: PageUp/PageDown no longer plan a landing. A
+  // press is an IMPULSE into a velocity; a
+  // requestAnimationFrame loop integrates the glide and
+  // writes through physWrite (applyMove's bookkeeping
+  // twin: clamped assignment, hold re-base, diagLastTop)
+  // and stamps noteUser() EVERY FRAME, so rule 2 reads
+  // the glide's own scroll events as his gesture
+  // unfolding (the ATTRIBUTED branch) and never restores
+  // against them — the down-glide's second half included,
+  // which an unattributed downward move would otherwise
+  // be restored against. The loop stops the moment the
+  // glide settles: no idle rAF, no CPU burn at rest.
+  //
+  // GEOMETRY: impulses are scrollTop deltas — PageDown
+  // is +delta, PageUp is -delta, in BOTH geometries (the
+  // v3.44 invariant). Range ends come from loTop/hiTop:
+  // in the live REVERSED geometry a PageUp kick drives
+  // scrollTop negative toward -span (history), the
+  // bottom bound is 0, and the top bound is -span. No
+  // sign in this layer is assumed; all of them are read
+  // off the v3.44 helpers.
+  //
+  // THE BAND: scrollTop cannot leave [loTop, hiTop] —
+  // the browser clamps it. The rubber band is therefore
+  // VISUAL: residual velocity at a bound converts into
+  // an overshoot value integrated by a spring, rendered
+  // as translateY on the scroller element (screen-space
+  // mirror of the scroll delta: overshoot toward the
+  // bottom shifts the content up). Transforms do not
+  // move layout, the hold never sees them, and the
+  // element's own pre-existing transform (if any) is
+  // preserved and restored. If the app ever puts its
+  // own transform on the scroller mid-glide the band
+  // simply composes on top of the saved value.
+  //
+  // MODES (PHYS_MODE default + live switch in the
+  // Tampermonkey menu, persisted as museScrollPhysMode):
+  //   'spring' — DEFAULT. Friction glide (exponential
+  //     decay, slippery, decelerates to a stop) + the
+  //     band at both ends, damping zeta ~0.33: two or
+  //     three visible oscillations, then rest.
+  //   'expo' — easeOutExpo-style: a harder friction
+  //     constant, shorter travel per kick, and NO band:
+  //     velocity dies at the wall. The calm option.
+  //   'jello' — easeOutBack: the glide is a spring
+  //     toward a TARGET (each kick pushes the target
+  //     another paragraph), so the position itself
+  //     overshoots its destination and wobbles in,
+  //     mid-list too; at the walls the band runs
+  //     wobblier (zeta ~0.19) and the velocity bounces.
+  //   'off' — no physics: the key handler runs the
+  //     v3.45 instant one-page move byte-for-byte.
+  // TUNABLES: one kick from rest travels about
+  // PARAGRAPH_LINES lines of content (impulse =
+  // paragraph x friction, so travel = impulse/friction
+  // = the paragraph, whatever the friction constant).
+  // Kicks stack: pressing again mid-glide adds its
+  // impulse to the live velocity/target. VMAX clamps
+  // the fling.
+  const PHYS = {
+    PARAGRAPH_LINES: 5,   // one kick ~ this many lines
+    FRICTION: 3.4,        // 1/s, spring-mode glide decay
+    EXPO_FRICTION: 5.4,   // 1/s, expo-mode decay
+    VMAX: 6500,           // px/s, fling clamp
+    SPRING_K: 130,        // band stiffness (1/s^2)
+    SPRING_C: 7.5,        // band damping, spring mode
+    SPRING_C_JELLO: 5.4,  // band damping, jello mode
+    JELLO_K: 30,          // jello target-spring stiffness
+    JELLO_C: 2.6,         // jello target-spring damping
+    MODE_KEY: 'museScrollPhysMode'
+  };
+  let physMode = storeGet(PHYS.MODE_KEY) || 'spring';
+  if (['spring', 'expo', 'jello', 'off'].indexOf(physMode) < 0)
+    physMode = 'spring';
+  const phys = { on: false, el: null, v: 0, target: null,
+    over: 0, overV: 0, raf: 0, lastT: 0, savedTransform: '' };
+  const physTransform = over => {
+    const el = phys.el;
+    if (!el) return;
+    const t = over === 0 ? phys.savedTransform
+      : (phys.savedTransform ? phys.savedTransform + ' ' : '') +
+        'translateY(' + (-over) + 'px)';
+    if (el.style.transform !== t) el.style.transform = t;
+  };
+  const physWrite = (el, pos) => {
+    el.scrollTop = clampTop(el, pos);
+    diagLastTop = el.scrollTop;
+    if (csCache !== el) adoptScroller(el);
+    holdTop = el.scrollTop;
+    holdH = el.scrollHeight;
+    holdAtBottom = nearBottom(el);
+  };
+  const physStop = reason => {
+    if (phys.raf) cancelAnimationFrame(phys.raf);
+    phys.raf = 0;
+    if (phys.on && phys.el) {
+      phys.over = 0;
+      phys.overV = 0;
+      physTransform(0); // restore the element's own transform
+      dlog('phys', 'stop (' + reason + ') top=' +
+        phys.el.scrollTop + ' mode=' + physMode);
+    }
+    phys.on = false;
+    phys.v = 0;
+    phys.target = null;
+    phys.over = 0;
+    phys.overV = 0;
+  };
+  const physCancel = reason => { if (phys.on) physStop(reason); };
+  const physFrame = now => {
+    if (!phys.on) return;
+    const el = phys.el;
+    if (!el || !el.isConnected || !enabled) {
+      physStop('gone');
+      return;
+    }
+    let dt = (now - phys.lastT) / 1000;
+    phys.lastT = now;
+    if (!(dt > 0)) dt = 0.016;
+    if (dt > 0.05) dt = 0.05;
+    noteUser(); // the glide is his gesture, still unfolding
+    const lo = loTop(el), hi = hiTop(el);
+    // The band: an underdamped spring on the overshoot,
+    // shared by the spring and jello modes.
+    const springOver = () => {
+      if (phys.over === 0 && phys.overV === 0) return;
+      const c = physMode === 'jello'
+        ? PHYS.SPRING_C_JELLO : PHYS.SPRING_C;
+      phys.overV +=
+        (-PHYS.SPRING_K * phys.over - c * phys.overV) * dt;
+      phys.over += phys.overV * dt;
+      if (Math.abs(phys.over) < 0.4 && Math.abs(phys.overV) < 9) {
+        phys.over = 0;
+        phys.overV = 0;
+      }
+      physTransform(phys.over);
+    };
+    if (physMode === 'jello' && phys.target !== null) {
+      // easeOutBack character: spring toward the target;
+      // the position overshoots the destination itself.
+      const pos = el.scrollTop;
+      phys.v += (PHYS.JELLO_K * (phys.target - pos) -
+                 PHYS.JELLO_C * phys.v) * dt;
+      let np = pos + phys.v * dt;
+      if (np < lo || np > hi) {
+        const bound = np < lo ? lo : hi;
+        phys.overV = phys.v;      // the band takes the speed
+        phys.v = -phys.v * 0.3;   // and the position bounces
+        phys.target = bound;
+        np = bound;
+      }
+      physWrite(el, np);
+      springOver();
+      if (Math.abs(phys.target - el.scrollTop) < 0.6 &&
+          Math.abs(phys.v) < 12 &&
+          phys.over === 0 && phys.overV === 0) {
+        physStop('settled');
+        return;
+      }
+    } else {
+      // Friction glide: slippery, decelerates to a stop.
+      const fric = physMode === 'expo'
+        ? PHYS.EXPO_FRICTION : PHYS.FRICTION;
+      let pos = el.scrollTop + phys.v * dt;
+      phys.v *= Math.exp(-fric * dt);
+      if (pos < lo || pos > hi) {
+        const bound = pos < lo ? lo : hi;
+        if (physMode === 'spring') phys.overV = phys.v;
+        phys.v = 0;
+        pos = bound;
+      }
+      physWrite(el, pos);
+      springOver();
+      if (Math.abs(phys.v) < 9 &&
+          phys.over === 0 && phys.overV === 0) {
+        physStop('settled');
+        return;
+      }
+    }
+    if (phys.on) phys.raf = requestAnimationFrame(physFrame);
+  };
+  const physKick = (el, dir) => {
+    if (physMode === 'off' || !el || !(el.clientHeight > 0))
+      return false;
+    const para = PHYS.PARAGRAPH_LINES * linePx(el);
+    if (!phys.on || phys.el !== el) {
+      phys.el = el;
+      phys.v = 0;
+      phys.over = 0;
+      phys.overV = 0;
+      phys.target = el.scrollTop;
+      phys.savedTransform = el.style.transform || '';
+      phys.on = true;
+      phys.lastT = performance.now();
+      phys.raf = requestAnimationFrame(physFrame);
+      dlog('phys', 'glide start top=' + el.scrollTop +
+        ' mode=' + physMode + ' geom=' +
+        (isReversed(el) ? 'reversed' : 'standard'));
+    }
+    // A kick AWAY from a stretched band releases it first.
+    if (phys.over !== 0 && (dir > 0) !== (phys.over > 0)) {
+      phys.over = 0;
+      phys.overV = 0;
+      physTransform(0);
+    }
+    if (physMode === 'jello') {
+      const tLo = loTop(el) - 2 * para;
+      const tHi = hiTop(el) + 2 * para;
+      phys.target = Math.max(tLo, Math.min(tHi,
+        (phys.target === null ? el.scrollTop : phys.target) +
+          dir * para));
+      phys.v += dir * para * 2.2;
+    } else {
+      const fric = physMode === 'expo'
+        ? PHYS.EXPO_FRICTION : PHYS.FRICTION;
+      phys.v += dir * para * fric; // travel from rest ~ para
+    }
+    phys.v = Math.max(-PHYS.VMAX, Math.min(PHYS.VMAX, phys.v));
+    noteUser();
+    dlog('phys', 'kick dir=' + dir + ' v=' + Math.round(phys.v) +
+      ' para=' + Math.round(para) + ' top=' + el.scrollTop);
+    return true;
+  };
+  const physSetMode = m => {
+    if (['spring', 'expo', 'jello', 'off'].indexOf(m) < 0)
+      return physMode;
+    physCancel('mode-change');
+    physMode = m;
+    storeSet(PHYS.MODE_KEY, m);
+    dlog('phys', 'mode set to ' + m);
+    toast('scroll physics: ' + m);
+    return physMode;
+  };
+  try {
+    if (typeof GM_registerMenuCommand === 'function') {
+      GM_registerMenuCommand(
+        'Muse: scroll physics — rubber-band spring',
+        () => physSetMode('spring'));
+      GM_registerMenuCommand(
+        'Muse: scroll physics — expo decel (no bounce)',
+        () => physSetMode('expo'));
+      GM_registerMenuCommand(
+        'Muse: scroll physics — jello (easeOutBack)',
+        () => physSetMode('jello'));
+      GM_registerMenuCommand(
+        'Muse: scroll physics — OFF (v3.45 instant page)',
+        () => physSetMode('off'));
+    }
+  } catch (e) { /* menu commands are a bonus path only */ }
+
+
   let lastUserAt = 0;   // last genuine user-input timestamp
   let destUntil = 0;    // tap-authorized destination window expiry
+  // v3.46: relayout guard expiry — while armed, rule 2
+  // holds the defended position against panel-reflow
+  // fallout in BOTH directions (see the guard branch).
+  let relayoutUntil = 0;
+  const armRelayoutGuard = ms => {
+    relayoutUntil = Date.now() + (ms || 1400);
+    dlog('rule2', 'relayout guard ARMED for ' + (ms || 1400) +
+      'ms — panel flux');
+  };
   let dragScroll = false; // scrollbar drag in progress
   const noteUser = () => { lastUserAt = Date.now(); };
   const userAttributed = () =>
@@ -812,6 +1080,10 @@
   window.addEventListener('wheel', e => {
     if (!enabled || !e.isTrusted || e.ctrlKey) return;
     if (!e.deltaY) return; // horizontal-only: not ours to move
+    // v3.46: the wheel always wins over an in-flight
+    // physics glide — cancel it; the wheel's own v3.45
+    // move below runs exactly as before.
+    physCancel('wheel');
     // v3.40: attribution precedes routing. A wheel over the
     // conversation that this handler will NOT capture —
     // over a nested scroller inside it (a code block), over
@@ -912,6 +1184,34 @@
         dlog('key', e.key + ' NO SCROLLER FOUND — module inert');
         return;
       }
+      // v3.46: PHYSICS KICKS (Robert, Dec 23 ~00:55 EST).
+      // With physics on, a page key is an impulse, not a
+      // landing — see the physics layer above. The
+      // plan-first discipline survives in the one place
+      // it still means something: a degenerate scroller
+      // (no height) cannot glide, so the key is NOT
+      // eaten and passes through untouched. At a real
+      // boundary the key IS captured: the kick lands in
+      // the rubber band and bounces — a real act, not a
+      // dead key (in expo mode it simply dies at the
+      // wall, silently, like a plan that clamps). With
+      // physics OFF the v3.45 path below runs unchanged:
+      // one page per press, plan-first, boundary passes.
+      if (physMode !== 'off') {
+        if (!(cs.clientHeight > 0)) {
+          dlog('key', e.key + ' physics: degenerate scroller' +
+            ' — key NOT eaten, passes through');
+          dropIfDegenerate(cs);
+          return;
+        }
+        dlog('key', e.key + ' CAPTURED (physics kick) from top=' +
+          cs.scrollTop);
+        e.preventDefault();
+        e.stopPropagation();
+        physKick(cs, e.key === 'PageDown' ? 1 : -1);
+        noteUser();
+        return;
+      }
       const step = cs.clientHeight; // one page, from the geometry
       // v3.38: same plan-first rule as wheel — at the boundary, or
       // on a degenerate scroller, the key is NOT eaten; it passes
@@ -938,6 +1238,7 @@
     // v3.40: the marking no longer skips pass contexts —
     // that native scroll is his, in any context.
     if (NAV_KEYS.indexOf(e.key) !== -1) {
+      physCancel('nav-key'); // v3.46: his input wins
       noteUser();
       dlog('key', e.key + ' (nav key, never intercepted) — gesture marked');
     }
@@ -946,6 +1247,7 @@
   // ---- rule 1 (native half): scrollbar + touch are never fought --
   window.addEventListener('mousedown', e => {
     if (!enabled || !e.isTrusted) return;
+    physCancel('mouse'); // v3.46
     const cs = convScroller();
     if (!cs || !e.target) return;
     if (e.target === cs) {
@@ -964,6 +1266,7 @@
   ['touchstart', 'touchmove', 'touchend'].forEach(ev =>
     window.addEventListener(ev, e => {
       if (!enabled || !e.isTrusted) return;
+      physCancel('touch'); // v3.46
       const cs = convScroller();
       if (cs && e.target && e.target.nodeType === 1 &&
           cs.contains(e.target)) noteUser();
@@ -1017,6 +1320,37 @@
         dSinceUser + ' destInMs=' + (dDestIn > 0 ? dDestIn : 0) +
         ' drag=' + dragScroll + ' hold ' + pTop + '/' + pH + '/' +
         pBot + ' -> ' + holdTop + '/' + holdH + '/' + holdAtBottom);
+      return;
+    }
+    if (Date.now() < relayoutUntil) {
+      // v3.46 RELAYOUT GUARD (Robert, Dec 23 ~00:56 EST:
+      // "never even relayout dom from panel in first
+      // place"): a panel just appeared or vanished and
+      // the app is reflowing the column around it. The
+      // scroll fallout of a reflow is neither his move
+      // (attribution ran first, above) nor a destination
+      // he tapped — it is layout noise, and it is held
+      // off in BOTH directions until the guard lapses:
+      // the up-adoption branches below exist for HIS
+      // late climbs, and a reflow climbing into them
+      // was the panel-era jump. Growth compensation
+      // still reads exactly as before, so a streaming
+      // chunk landing mid-guard does not freeze his
+      // place against the growth signature.
+      const rg = el.scrollHeight - holdH;
+      const rgc = isReversed(el) ? -rg : rg;
+      const rgExpected = (rg !== 0 &&
+        Math.abs((el.scrollTop - holdTop) - rgc) <= 2)
+        ? el.scrollTop : holdTop;
+      const rgFrom = el.scrollTop;
+      if (rgFrom !== rgExpected) el.scrollTop = rgExpected;
+      holdTop = el.scrollTop;
+      holdH = el.scrollHeight;
+      holdAtBottom = nearBottom(el);
+      diagLastTop = el.scrollTop;
+      dlog('rule2', 'RELAYOUT-GUARD: top ' + rgFrom + ' -> ' +
+        el.scrollTop + ' growth=' + rg +
+        ' — panel reflow held off');
       return;
     }
     if (holdAtBottom) {
@@ -1322,6 +1656,7 @@
   // Route changes replace the conversation: drop the cache so the
   // next event adopts the new page's scroller at ITS position.
   document.addEventListener('muse-route-change', () => {
+    physCancel('route'); // v3.46
     csCache = null;
     dragScroll = false;
     dlog('route', 'route change — scroller cache dropped');
@@ -1340,6 +1675,7 @@
     enabled = !!on;
     storeSet('museScrollPin', enabled ? 'on' : 'off');
     if (!enabled) {
+      physCancel('toggle-off'); // v3.46
       destUntil = 0;
       dragScroll = false;
       if (csCache && csCache.isConnected)
@@ -1363,10 +1699,26 @@
       const cs = convScroller();
       dlog('land', 'land() called top=' + top + ' onScroller=' +
         !!(cs && el === cs));
-      if (cs && el === cs) { applyMove(el, top); noteUser(); }
+      if (cs && el === cs) { physCancel('land'); applyMove(el, top); noteUser(); }
       else el.scrollTop = top;
     },
     authorize: ms => { destUntil = Date.now() + (ms || DEST_MS); },
+    // v3.46: the AA module arms the relayout guard
+    // around panel flux through here; physics state and
+    // mode for this script's own modules and tests.
+    relayoutGuard: ms => armRelayoutGuard(ms),
+    phys: {
+      mode: () => physMode,
+      setMode: m => physSetMode(m),
+      kick: dir => {
+        const cs = convScroller();
+        return cs ? physKick(cs, dir) : false;
+      },
+      cancel: () => physCancel('handle'),
+      state: () => ({ mode: physMode, on: phys.on,
+        v: Math.round(phys.v), over: Math.round(phys.over),
+        target: phys.target })
+    },
     toggle: () => { setEnabled(!enabled); return enabled; },
     enabled: () => enabled,
     // v3.44: geometry readouts for the other modules —
@@ -1382,8 +1734,12 @@
                     geom: csReversed ? 'reversed' : 'standard',
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.45) ready');
-    console.info('[muse] v3.45: composer finders reject the ' +
+    console.info('[muse] module scroll control (v3.46) ready');
+    console.info('[muse] v3.46: PgUp/PgDn are physics kicks ' +
+      '(Tampermonkey menu switches spring / expo / jello / ' +
+      'off), panels can no longer relayout your reading ' +
+      'position, and emptied approval panels close; ' +
+      'composer finders reject the ' +
       'sidebar search box, empty approval panels the script ' +
       'opened close themselves, and the bottom glue tells ' +
       'growth from escape; ' +
@@ -4532,8 +4888,12 @@
   let aaSawCardAt = 0; // last scan that saw a live card
   const aaOpenedPanels = new Map(); // panel -> {openedAt, sawCard}
   const AA_PANEL_SEL = '[role="dialog"], [aria-modal="true"]';
+  // v3.46: the matcher learns the two-word labels —
+  // v3.45's anchored exact match rejected "Close
+  // panel" outright, one of the ways its close could
+  // silently never fire on the live panel.
   const AA_CLOSE_RE =
-    /^(close|dismiss|\u2715|\u00d7|x)$/i;
+    /^(close|dismiss)(\s+(panel|dialog|window))?[.!]?$|^(\u2715|\u00d7|x)$/i;
   const aaPanelCloseBtn = panel => {
     let found = null;
     panel.querySelectorAll(AA_BTN_SEL).forEach(b => {
@@ -4665,8 +5025,16 @@
       }
       if (blocked) { aaSchedule(); return; }
     }
+    // v3.46: capture the panel BEFORE the click (see
+    // the build note) — afterwards the button may be
+    // detached and its panel unreachable.
+    const aaPrePanel = aaAdoptPanelFor(target);
     aaClickedBtns.add(target);
     target.click();
+    if (aaPrePanel) {
+      const rec = aaOpenedPanels.get(aaPrePanel);
+      if (rec) rec.acted = true;
+    }
     aaSession++;
     store.aaTotal = (store.aaTotal || 0) + 1;
     store.aaLog = [{ t: Date.now(), label }].concat(store.aaLog || [])
@@ -4676,6 +5044,58 @@
     toast('🤖 auto-approved: ' + label);
   };
 
+
+  // v3.46: panel adoption. v3.45 tracked ONLY panels
+  // its own Review click opened; approvals that arrive
+  // already expanded never trigger a Review click, so
+  // their (app-opened) panels were never tracked and
+  // never closed — the live failure Robert reported
+  // Dec 23 ~00:56 EST ("still not closing panel after
+  // approvals"). Adoption records the panel around any
+  // live card or acted-on button. Adoption ALONE never
+  // makes a panel closable: closability requires
+  // openedByUs (AA opened it — the v3.45 rule) or acted
+  // (AA clicked an Allow inside it). A panel Robert
+  // opened and AA never touched stays untouched.
+  const aaPanelFor = node => {
+    let n = node && node.parentElement;
+    for (let i = 0; n && i < 8; i++, n = n.parentElement) {
+      if (n === document.body ||
+          (n.closest && n.closest('[data-muse-ui]'))) return null;
+      if (n.matches && n.matches(AA_PANEL_SEL)) return n;
+      if (aaPanelCloseBtn(n) &&
+          (n.textContent || '').length <= 20000) return n;
+    }
+    return null;
+  };
+  const aaAdoptPanelFor = node => {
+    const p = aaPanelFor(node);
+    if (!p) return null;
+    if (!aaOpenedPanels.has(p))
+      aaOpenedPanels.set(p, { openedAt: Date.now(),
+        sawCard: true, adopted: true, acted: false });
+    return p;
+  };
+  const descAaPanel = p => {
+    try {
+      let d = p.tagName.toLowerCase();
+      const role = p.getAttribute && p.getAttribute('role');
+      if (role) d += '[role=' + role + ']';
+      const al = p.getAttribute && p.getAttribute('aria-label');
+      if (al) d += ' "' + al.slice(0, 40) + '"';
+      return d;
+    } catch (e) { return 'panel'; }
+  };
+  // v3.46 (branch b): arm the scroll layer's relayout
+  // guard through its own module handle — panel flux
+  // must not move his reading position.
+  const aaArmRelayoutGuard = () => {
+    try {
+      if (window.__museScroll337 &&
+          window.__museScroll337.relayoutGuard)
+        window.__museScroll337.relayoutGuard(1400);
+    } catch (e) { /* scroll module off or absent: fine */ }
+  };
   // v3.45: after aaOpenReview clicks Review, discover
   // what it opened: a dialog/modal element that was
   // not there before the click, or — when the panel
@@ -4692,7 +5112,7 @@
           return;
         found = true;
         if (!aaOpenedPanels.has(p))
-          aaOpenedPanels.set(p, { openedAt,
+          aaOpenedPanels.set(p, { openedAt, openedByUs: true,
             sawCard: aaSawCardAt >= openedAt - 2000 ||
               !!p.querySelector(AA_CARD_SEL) });
       });
@@ -4708,7 +5128,7 @@
               continue;
             if (!aaOpenedPanels.has(node))
               aaOpenedPanels.set(node,
-                { openedAt, sawCard: true });
+                { openedAt, sawCard: true, openedByUs: true });
             break;
           }
         }
@@ -4717,36 +5137,70 @@
     }, 700);
   };
 
-  // v3.45: the close itself. Runs at the end of every
-  // aaScan (mutation 350 ms + 2 s interval), and also
-  // when auto-approve is toggled off — closing an
-  // empty panel the script opened is not an approval.
+  // v3.46: the close, reworked (Robert, Dec 23 ~00:56
+  // EST: "still not closing panel after approvals").
+  // Runs at the end of every aaScan (mutation 350 ms +
+  // 2 s interval), and also when auto-approve is
+  // toggled off — closing an empty panel is not an
+  // approval. What changed from v3.45, and why:
+  //  - Emptiness is per panel: cards INSIDE this panel
+  //    keep it open; cards elsewhere in the chat no
+  //    longer freeze every panel on the page.
+  //  - The pending-Review veto is scoped to the panel
+  //    (v3.45 scanned the whole document: any stray
+  //    Review button anywhere vetoed every close).
+  //  - Closability: openedByUs panels keep the v3.45
+  //    rule (seen with a card, or a 2.5 s empty grace);
+  //    adopted panels require acted — AA clicked an
+  //    Allow in this panel, so closing its empty shell
+  //    completes AA's own work. A panel Robert opened
+  //    and AA never acted in is never closed.
+  //  - A purchase card inside keeps its panel open
+  //    (aaCards counts purchase cards, as before).
+  //  - The close arms the relayout guard first, so the
+  //    panel's disappearance cannot move his reading
+  //    position; and when no close button matches, the
+  //    miss is logged ONCE per panel with a description
+  //    — a live failure names itself in the console
+  //    instead of staying silent like v3.45's.
   const aaMaybeCloseEmptyPanels = () => {
     if (!aaOpenedPanels.size) return;
     for (const p of [...aaOpenedPanels.keys()])
       if (!p.isConnected) aaOpenedPanels.delete(p);
     if (!aaOpenedPanels.size) return;
-    if (aaCards().length) {
-      aaOpenedPanels.forEach(rec => { rec.sawCard = true; });
-      return; // tasks remain: the panel stays
-    }
-    let pendingReview = false;
-    document.querySelectorAll(AA_BTN_SEL).forEach(b => {
-      if (pendingReview || aaClickedReview.has(b)) return;
-      if (!aaClickable(b) || b.closest('[data-muse-ui]'))
-        return;
-      if (AA_REVIEW_RE.test(aaLabelOf(b)))
-        pendingReview = true;
-    });
-    if (pendingReview) return; // a task waits elsewhere
+    const cardsNow = aaCards();
+    if (cardsNow.length) aaSawCardAt = Date.now();
     aaOpenedPanels.forEach((rec, p) => {
-      if (!rec.sawCard &&
-          Date.now() - rec.openedAt < 2500) return;
+      const inPanel = cardsNow.some(c =>
+        c === p || (p.contains && p.contains(c)));
+      if (inPanel) { rec.sawCard = true; return; }
+      let pendingReview = false;
+      p.querySelectorAll(AA_BTN_SEL).forEach(b => {
+        if (pendingReview || aaClickedReview.has(b)) return;
+        if (!aaClickable(b) || b.closest('[data-muse-ui]'))
+          return;
+        if (AA_REVIEW_RE.test(aaLabelOf(b)))
+          pendingReview = true;
+      });
+      if (pendingReview) return; // a task waits in THIS panel
+      const eligible = rec.openedByUs
+        ? (rec.sawCard || Date.now() - rec.openedAt >= 2500)
+        : rec.acted === true;
+      if (!eligible) return;
       if (p.getClientRects && !p.getClientRects().length)
         return;
       const close = aaPanelCloseBtn(p);
-      if (!close) return;
+      if (!close) {
+        if (!rec.loggedNoBtn) {
+          rec.loggedNoBtn = true;
+          console.info('[muse] auto-approve: a panel is' +
+            ' empty but no close button matched — left' +
+            ' open: ' + descAaPanel(p));
+        }
+        return;
+      }
       aaOpenedPanels.delete(p);
+      aaArmRelayoutGuard(); // its vanishing must not move him
       close.click();
       console.info('[muse] auto-approve: closed the' +
         ' approval panel — no tasks left to approve');
@@ -4779,6 +5233,7 @@
     const before = new Set(
       document.querySelectorAll(AA_PANEL_SEL));
     const openedAt = Date.now();
+    aaArmRelayoutGuard(); // v3.46: a panel is about to open
     btn.click();
     aaTrackOpenedPanel(before, openedAt);
     aaSchedule(); // panel should render the Allow button promptly
@@ -4794,6 +5249,7 @@
     const scanCards = aaCards();
     if (scanCards.length) aaSawCardAt = Date.now();
     for (const card of scanCards) {
+      aaAdoptPanelFor(card); // v3.46: track its panel
       if (Date.now() < (aaCardCool.get(card) || 0)) continue;
       if (AA_PURCHASE_RE.test(aaLabelOf(card))) continue;
       const pick = aaButtons(card);
@@ -4856,6 +5312,30 @@
     clearTimeout(aaTimer);
     aaTimer = setTimeout(aaScan, 350);
   };
+
+  // v3.46: does this mutation batch touch a dialog/
+  // modal — an added or removed node that IS one,
+  // CONTAINS one, or sits INSIDE one? Checked in the
+  // observer callback itself, at mutation time, so the
+  // relayout guard is armed before the app's reflow
+  // scroll lands (the 350 ms scan would be too late).
+  const aaPanelFlux = muts => {
+    for (const m of muts) {
+      const nodes = [...(m.addedNodes || []),
+                     ...(m.removedNodes || [])];
+      for (const n of nodes) {
+        if (!n || n.nodeType !== 1) continue;
+        try {
+          if ((n.matches && n.matches(AA_PANEL_SEL)) ||
+              (n.querySelector &&
+               n.querySelector(AA_PANEL_SEL)) ||
+              (n.closest && n.closest(AA_PANEL_SEL)))
+            return true;
+        } catch (e) { /* a detached oddity: not flux */ }
+      }
+    }
+    return false;
+  };
   // v3.19: auto-approve used to arm only if the body already
   // existed at init — a lagging body meant no observer, no scan
   // interval, no auto-approve for the whole session. Arm with
@@ -4866,6 +5346,9 @@
       // Ignore mutations caused by our own injected UI.
       if (muts.every(m => m.target.closest &&
                           m.target.closest('[data-muse-ui]'))) return;
+      // v3.46: panel flux arms the relayout guard NOW,
+      // at mutation time — not at the 350 ms scan.
+      if (aaPanelFlux(muts)) aaArmRelayoutGuard();
       aaSchedule();
     }).observe(document.body, { childList: true, subtree: true });
     setInterval(aaScan, 2000);
