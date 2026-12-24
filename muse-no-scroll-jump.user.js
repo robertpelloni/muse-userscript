@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.50
+// @version      3.51
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves. (v3.48) The preview layer can also be summoned on demand (a chip while you are scrolled up, or the Tampermonkey menu) and scrolled up through everything the main list has loaded, paging older messages in as clones; and every clone is keyed to its source message’s identity, so a message the app re-renders can never appear in the layer twice. (v3.49) Clicking any of the script’s own controls — Jump back, the preview chip, the mic-strip icons, all of them — never steals focus from the message box: the press is stopped before focus can move, the click still lands, and any control interaction that still leaves focus stranded on a button or the page body hands it straight back to the composer, so typing and PgUp/PgDn always land where they belong; genuine text fields (the app’s or the script’s own find/broadcast/builder boxes) keep their focus and their typing, untouched. (v3.50-diag) DIAGNOSTIC BUILD for the choice-button jump: clicking an options-widget choice button (or any other button in the conversation) records a [choice] trace in the Alt+L log — scroller geometry before, at, and 50/200/500/1000 ms after the click, the script’s own scroll decisions in that window, DOM mutation counts including the app’s sent-message re-render, and the focus throughout — closing with a verdict line that names the mechanism. No behavior changes: the trace only watches.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves. (v3.48) The preview layer can also be summoned on demand (a chip while you are scrolled up, or the Tampermonkey menu) and scrolled up through everything the main list has loaded, paging older messages in as clones; and every clone is keyed to its source message’s identity, so a message the app re-renders can never appear in the layer twice. (v3.49) Clicking any of the script’s own controls — Jump back, the preview chip, the mic-strip icons, all of them — never steals focus from the message box: the press is stopped before focus can move, the click still lands, and any control interaction that still leaves focus stranded on a button or the page body hands it straight back to the composer, so typing and PgUp/PgDn always land where they belong; genuine text fields (the app’s or the script’s own find/broadcast/builder boxes) keep their focus and their typing, untouched. (v3.50-diag) DIAGNOSTIC BUILD for the choice-button jump: clicking an options-widget choice button (or any other button in the conversation) records a [choice] trace in the Alt+L log — scroller geometry before, at, and 50/200/500/1000 ms after the click, the script’s own scroll decisions in that window, DOM mutation counts including the app’s sent-message re-render, and the focus throughout — closing with a verdict line that names the mechanism. No behavior changes: the trace only watches. (v3.51) The catch-up preview layer’s cloned controls now work: every interactive element in a clone is tagged with its ordinal among the source message’s own interactive elements, and clicking it forwards the click to the live original at that ordinal — buttons are clicked, typing targets are focused, cloned links open in a new tab — then the layer dismisses and focus returns to the message box; a source or target that has gone away is a logged no-op, never a click on a wrong element.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -368,7 +368,7 @@
     return st;
   };
   const diagText = () =>
-    '[muse-diag] scroll decision log — v3.50-diag — ' +
+    '[muse-diag] scroll decision log — v3.51 — ' +
     diagLog.length + ' entries (cap ' + DIAG_MAX + ')\n' +
     'state at dump: ' + diagStateLine() + '\n' +
     '----\n' + diagLog.join('\n');
@@ -388,7 +388,7 @@
         bar.style.cssText = 'display:flex;gap:8px;align-items:center;' +
           'margin-bottom:8px';
         const title = document.createElement('span');
-        title.textContent = 'muse scroll diag — v3.50-diag';
+        title.textContent = 'muse scroll diag — v3.51';
         title.style.cssText = 'font-weight:700;margin-right:auto';
         bar.appendChild(title);
         const mkBtn = (label, fn) => {
@@ -463,7 +463,7 @@
     state: diagStateLine,
     entries: () => diagLog.slice()
   };
-  dlog('init', 'v3.50-diag capture live — Alt+L dumps the log');
+  dlog('init', 'v3.51 capture live — Alt+L dumps the log');
 
 
   // ---- the conversation scroller --------------------------------
@@ -1737,7 +1737,7 @@
                     geom: csReversed ? 'reversed' : 'standard',
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.50-diag) ready');
+    console.info('[muse] module scroll control (v3.51) ready');
     console.info('[muse] v3.48: the catch-up preview can ' +
       'be summoned on demand, scrolled up through the ' +
       'loaded history, and never shows a message twice ' +
@@ -4203,10 +4203,15 @@
   // never the live nodes, so the main history is not
   // reparented or measured — the approvals-panel
   // lesson: overlays must not touch the scroller's
-  // geometry. Clones are inert: interactive descendants
-  // are disabled and pointer-events:none, so a cloned
-  // card can never be mistaken for a live control. A
-  // click anywhere on the layer dismisses it.
+  // geometry. Clones are pictures, never live nodes:
+  // through v3.50 their interactive descendants were
+  // disabled outright; v3.51 instead TAGS each one
+  // with its ordinal among the source’s interactive
+  // descendants, and the layer’s click handler
+  // forwards a click on a tagged control to the live
+  // original (cuForwardClick) — the clone itself is
+  // still never the thing acted on. A click anywhere
+  // else on the layer dismisses it.
   //
   // v3.48: every clone is keyed to its source message's
   // IDENTITY — the msgKey text-hash plus the message's
@@ -4225,6 +4230,29 @@
   // one clone per source message, by construction.
   const CU_OVL_PAGE = 12;  // messages per window page
   const CU_OVL_MAX = 300;  // cap on total clones while paging
+  // v3.51: the interactive-descendant selector,
+  // shared by the clone tagger and the forwarder so
+  // both sides of the mirror enumerate the same
+  // control set in the same order.
+  const CU_FWD_SEL = 'button, a, input, textarea, select, ' +
+    '[contenteditable], [role="button"]';
+  // The interactive descendants of a message that
+  // have a counterpart on the other side of the
+  // mirror. Our own injected controls live in
+  // [data-muse-ui] subtrees (the per-message mark
+  // button above all): cuCloneFor strips those
+  // subtrees from every clone, so they are excluded
+  // here too — ordinal k then names the same
+  // control in the clone and in the live source,
+  // and a forward can never land on one of our own
+  // injected buttons by mistake.
+  const cuInteractiveOf = root => {
+    if (!root || !root.querySelectorAll) return [];
+    return [...root.querySelectorAll(CU_FWD_SEL)].filter(n => {
+      const m = n.closest ? n.closest('[data-muse-ui]') : null;
+      return !(m && (m === n || root.contains(m)));
+    });
+  };
   // Identity for every loaded message, in list order:
   // id = textHash + '#' + occurrence ordinal.
   const cuComputeIds = msgs => {
@@ -4286,8 +4314,7 @@
     });
     box.appendChild(head);
     box.appendChild(list);
-    box.addEventListener('click', () =>
-      cuDismissOverlay('click'));
+    box.addEventListener('click', e => cuOverlayClick(e));
     document.body.appendChild(box);
     cuOverlay.box = box;
     cuOverlay.list = list;
@@ -4307,10 +4334,17 @@
     if (c.dataset) delete c.dataset.museKey;
     c.classList.remove('muse-bookmarked');
     c.querySelectorAll('[data-muse-ui]').forEach(n => n.remove());
-    c.querySelectorAll('button, a, input, textarea, select, ' +
-      '[contenteditable], [role="button"]').forEach(n => {
-      n.style.pointerEvents = 'none';
-      if ('disabled' in n) n.disabled = true;
+    // v3.51: no longer neutered. Each interactive
+    // descendant is tagged with its ordinal among
+    // the source’s interactive descendants —
+    // cuInteractiveOf on the stripped clone
+    // enumerates exactly the controls the forwarder
+    // will find on the live source — and
+    // cuOverlayClick forwards a click on a tagged
+    // control to the live original. The clone itself
+    // carries no handlers and is never acted on.
+    cuInteractiveOf(c).forEach((n, i) => {
+      n.dataset.cuFwd = String(i);
     });
     c.dataset.cuText = cleanText(el);
     return c;
@@ -4439,6 +4473,130 @@
     });
     if (added && cuOverlay.list)
       cuOverlay.list.scrollTop = cuOverlay.list.scrollHeight;
+  };
+  // v3.51: hand typing focus back to the composer —
+  // the focus law for our own controls (v3.49),
+  // applied on the forwarding path: a forwarded
+  // press may visit the live control, but focus ENDS
+  // in the message box, never stranded on a control
+  // or on the dismissed layer.
+  const cuFocusComposer = () => {
+    try {
+      const ed = findComposer();
+      if (ed && ed.focus) ed.focus({ preventScroll: true });
+    } catch (e) { /* focus restore must never break the layer */ }
+  };
+  const cuTagDesc = n => {
+    if (!n || !n.tagName) return '?';
+    const t = n.tagName.toLowerCase();
+    const ty = n.getAttribute ? n.getAttribute('type') : null;
+    return ty ? t + '[type=' + ty + ']' : t;
+  };
+  // v3.51: forward a click on a tagged clone control
+  // to the LIVE control at the same ordinal in the
+  // source message. The binding is the v3.48 identity
+  // entry whose clone was clicked — its .el is the
+  // live source the layer itself tracks (re-renders
+  // rebind it; prunes remove it). Buttons and
+  // role=button controls are clicked; typing targets
+  // (input / textarea / select / contenteditable)
+  // are focused — typing stays on the real field —
+  // and then focus returns to the composer per the
+  // focus law. A source or ordinal target that no
+  // longer exists is a logged no-op: dismiss only,
+  // never a throw, never a click on a wrong element.
+  // The overlay itself writes no scroll position
+  // anywhere: whatever the app does in response to
+  // the real control’s click is exactly what a
+  // live click does.
+  const cuForwardClick = (root, node, ord) => {
+    let rec = null, id = '?';
+    cuOverlay.entries.forEach((r, k) => {
+      if (rec) return;
+      if (r.clone === root ||
+          (r.clone && node && r.clone.contains(node))) {
+        rec = r; id = k;
+      }
+    });
+    const desc = cuTagDesc(node) + ' ord=' + ord;
+    const src = rec && rec.el;
+    if (!src || !src.isConnected) {
+      cuLog('overlay forward ' + id + ' ' + desc +
+        ' — target-missing (source gone); dismissed only');
+      cuDismissOverlay('forward — target missing');
+      cuFocusComposer();
+      return;
+    }
+    const targets = cuInteractiveOf(src);
+    const live = targets[ord];
+    if (!live) {
+      cuLog('overlay forward ' + id + ' ' + desc +
+        ' — target-missing (live source has ' +
+        targets.length + ' interactive); dismissed only');
+      cuDismissOverlay('forward — target missing');
+      cuFocusComposer();
+      return;
+    }
+    const editable = live.tagName === 'INPUT' ||
+      live.tagName === 'TEXTAREA' ||
+      live.tagName === 'SELECT' ||
+      (live.hasAttribute &&
+        live.hasAttribute('contenteditable')) ||
+      !!live.isContentEditable;
+    try {
+      if (editable) live.focus({ preventScroll: true });
+      else live.click();
+    } catch (err) {
+      cuLog('overlay forward ' + id + ' ' + desc +
+        ' — forward threw (' + (err && err.message) +
+        '); dismissed only');
+      cuDismissOverlay('forward — error');
+      cuFocusComposer();
+      return;
+    }
+    cuLog('overlay forward ' + id + ' ' + desc +
+      ' -> live ' + cuTagDesc(live) +
+      (editable ? ' focused' : ' clicked') +
+      ' — forwarded');
+    cuDismissOverlay('forward');
+    cuFocusComposer();
+  };
+  // v3.51: the layer’s click routing. A click on
+  // (or inside) a cloned LINK opens its href in a
+  // new tab — the app is never navigated away —
+  // and dismisses. A click on (or inside) any other
+  // tagged clone control forwards to the live
+  // original. Everything else on the layer — its
+  // header, its ✕, plain clone text, the note —
+  // keeps the v3.47 behavior exactly: dismiss only.
+  const cuOverlayClick = e => {
+    const list = cuOverlay.list;
+    const t = e.target;
+    if (list && t && t.closest) {
+      const a = t.closest('a');
+      if (a && list.contains(a) && a.getAttribute('href')) {
+        e.preventDefault();
+        const href = a.getAttribute('href');
+        try { window.open(href, '_blank', 'noopener'); }
+        catch (err) { /* a blocked popup never breaks the layer */ }
+        cuLog('overlay link ' + href +
+          ' — opened in a new tab; layer dismissed');
+        cuDismissOverlay('link');
+        cuFocusComposer();
+        return;
+      }
+      const tagged = t.closest('[data-cu-fwd]');
+      if (tagged && list.contains(tagged)) {
+        e.preventDefault();
+        let root = tagged;
+        while (root && root.parentElement !== list)
+          root = root.parentElement;
+        cuForwardClick(root, tagged,
+          parseInt(tagged.dataset.cuFwd, 10) || 0);
+        return;
+      }
+    }
+    cuDismissOverlay('click');
   };
   const cuDismissOverlay = why => {
     if (!cuOverlay.active && !cuOverlay.box) return;
@@ -4657,6 +4815,9 @@
 
   // v3.48: the same handle under its own version name.
   window.__museCatchup348 = window.__museCatchup347;
+
+  // v3.51: the same handle under its own version name.
+  window.__museCatchup351 = window.__museCatchup347;
 
   // ---- jump-to-last-unread pill, at the TOP (v3.33) ------------------
   // Robert (Dec 20): "dont autojump ever, just make it a user
@@ -8688,15 +8849,15 @@
   }, true);
   // exposed for tests / console tinkering
   window.__museChoiceDiag350 = {
-    version: '3.50-diag',
+    version: '3.51',
     isChoice: t => isChoiceControl(t, findScroller()),
     geom: () => geom(findScroller()),
     traceOpen: () => !!trace
   };
-  clog('choice-click trace live (v3.50-diag): diagnostic only — ' +
+  clog('choice-click trace live (v3.51): diagnostic only — ' +
     'no behavior change; click a choice button, then Alt+L');
-    console.info('[muse] module choice-click trace (v3.50-diag) ready');
+    console.info('[muse] module choice-click trace (v3.51) ready');
   } catch (e) {
-    console.error('[muse] module choice-click trace (v3.50-diag) init failed:', e);
+    console.error('[muse] module choice-click trace (v3.51) init failed:', e);
   }
 })();
