@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Muse — no scroll jump on send
-// @version      3.51
+// @version      3.52
 // @downloadURL  https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
 // @updateURL    https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js
-// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves. (v3.48) The preview layer can also be summoned on demand (a chip while you are scrolled up, or the Tampermonkey menu) and scrolled up through everything the main list has loaded, paging older messages in as clones; and every clone is keyed to its source message’s identity, so a message the app re-renders can never appear in the layer twice. (v3.49) Clicking any of the script’s own controls — Jump back, the preview chip, the mic-strip icons, all of them — never steals focus from the message box: the press is stopped before focus can move, the click still lands, and any control interaction that still leaves focus stranded on a button or the page body hands it straight back to the composer, so typing and PgUp/PgDn always land where they belong; genuine text fields (the app’s or the script’s own find/broadcast/builder boxes) keep their focus and their typing, untouched. (v3.50-diag) DIAGNOSTIC BUILD for the choice-button jump: clicking an options-widget choice button (or any other button in the conversation) records a [choice] trace in the Alt+L log — scroller geometry before, at, and 50/200/500/1000 ms after the click, the script’s own scroll decisions in that window, DOM mutation counts including the app’s sent-message re-render, and the focus throughout — closing with a verdict line that names the mechanism. No behavior changes: the trace only watches. (v3.51) The catch-up preview layer’s cloned controls now work: every interactive element in a clone is tagged with its ordinal among the source message’s own interactive elements, and clicking it forwards the click to the live original at that ordinal — buttons are clicked, typing targets are focused, cloned links open in a new tab — then the layer dismisses and focus returns to the message box; a source or target that has gone away is a logged no-op, never a click on a wrong element.
+// @description  Keeps your reading position when you send, plus (v3.31) a dwell-based place-keeper that replaces the old marks/bookmarks/reading-line: every message accrues on-screen time only while this window is visible and focused, an edge heat bar warms as dwell nears the read time for the message’s length, and the visible surface is two one-tap jumps — last unread (auto-loading older messages as needed) and bottom — backed by a skip guard that flags blocks of 20+ unread messages jumped past unread and a Review pass that loads the whole conversation and walks through everything missed. Also: text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave (no longer steals focus), in-conversation search, an auto-approve module (toolbox toggle, on by default) that clicks Allow on Muse approval cards — preferring the \"Always allow\" variant when one is offered — and a builder-prompt template button (editable, inserts into the composer; default is the canonical builder prompt), small icon buttons beside the composer mic (v3.18) for broadcast, builder, last-unread and bottom, route-robust module init for side-chat pages (v3.19), broadcast Learn with cross-tab armed tokens (v3.25), and keyboard scrolling (PgUp/PgDn/Home/End/space/arrows) releases the scroll pin instead of fighting it (v3.31), and clicking a message marks it read — an explicit override on the dwell system, with clicks on links, buttons and other controls, and clicks ending a text selection, guarded out (v3.32), and (v3.33) the script NEVER scrolls on its own: the one-time auto-resume is abolished (it could re-arm on a chat switch and jump back to the first unread message unasked), every jump is a tap on the script's own controls — ↩ last unread now also as a pill at the top of the chat — the Review walk advances only on its Next tap, navigation keys can never be fought (the pin releases on PgUp/PgDn/Home/End/space/arrows wherever focus sits, and a keyboard scroll clears the arrival guard like a wheel scroll does), and the arrival watch re-checks for ~2.6 s so a late app autoscroll on an incoming message cannot steal his place unnoticed, and (v3.34) restores hold the EXACT scrollTop, pixel for pixel: the anchor message is visuals only (highlight and rail tick) and no scroll position is ever computed from an element, the jump path's scrollIntoView fallback is removed, and the PgUp/PgDn release is verified focus-independent — no editable exemption survives anywhere in the file, and (v3.35) explicit mark controls on the dwell store: a ✓ button in the mic strip and the fallback dock marks every loaded message read, and a small button on every message toggles just that message on a single click (read if unread, unread if read) or, on a double click, applies the clicked message's direction from the top of the conversation down to it — every mark action reports its outcome and count by toast, and none of them ever scrolls, and (v3.36) the broadcast Learn is wired to actually land: an armed token stays matchable for 24 hours instead of silently expiring after 10 minutes, the armed panel reports what its watcher has seen so far instead of a bare "Learning…", a token that renders as a sent message while no HTTP capture lands gets a named verdict within seconds instead of an endless wait, a template captured in any tab — or by the new document-start companion hook (muse-learn-hook.user.js), which wraps the page's fetch before the app can capture its own copy — flips every open panel to Learned on its own, and the Dec 21 token BROADCAST-LEARN-HS4161 is on record in LEARN-TOKENS.md as the send action's first learn arming, and (v3.37) the scroll layer is rebuilt as ONE three-rule model — wheel and PageUp/PageDown are captured only when they target the conversation scroller (the sidebar list, panels, inputs and nested scrollers keep their native scrolling) and the script applies the movement itself from the scroll geometry, one event one move; position-holding is purely defensive, cancelling app-initiated movement against the exact position you left and never initiating or correcting a move of yours; destination jumps land only when you tap them — and every chrome control (broadcast, builder, mark all read, last unread, bottom, review, reader, tools) is folded into ONE 🧰 icon beside the mic whose panel holds them all, and (v3.38) two Dec 21 live failures are fixed: the scroll layer NEVER eats an input it cannot act on — wheel and PageUp/PageDown are captured only when the planned move actually changes the conversation's scroll position, and pass through completely untouched when it cannot (a mis-detected or not-yet-scrollable scroller, or already resting at the boundary in the direction of travel) instead of being preventDefaulted into a dead key — and the broadcast Learn verdicts now read the companion hook's own evidence (muse-learn-hook v1.1: an execution check-in per tab, per-transport counters while armed, ReadableStream capture, WebSocket sighting), so a failed learn names which of those three states it is in instead of one undifferentiated 'no request captured'. (v3.39) The controls leave the toolbox and live in the interface: broadcast, builder, last unread, bottom, mark all read and review are icon buttons in the composer mic strip again (the Reader's icon un-hidden beside them), the last-unread pill is back at the top of the chat, in-chat search is a button in the chat header (before Invite) opening a find bar above the conversation, presets and the sessions checklist live inside the Broadcast panel they operate from, and reading heat, auto-approve, scroll control and export/import form a section at the foot of the sidebar — no floating toolbox icon, no catch-all panel; PageUp/PageDown and the wheel scroll the conversation while the composer is focused (plan-first as always: at the boundary the event passes through untouched, and modified page keys are never intercepted), and a composer focus keeper routes stray typing into the message box and restores its focus after a send, never stealing focus from another genuine input, a dialog, or a shortcut. (v3.40) The wheel/PgUp fight is closed at its three roots: the programmatic-scroll overrides no longer treat the app’s own scrollTo/scrollBy/scrollIntoView as yours during the post-gesture grace (a method call is never how your movement arrives), wheels and navigation keys mark the gesture before routing so passed-through native movement is attributed to you instead of being restored against, the defensive hold re-bases on content-growth compensation (history prepending) instead of restoring a stale absolute pixel, the browser’s own scroll anchoring is no longer disabled on the conversation, and the broadcast Learn can now learn a WebSocket send (companion hook v1.2): the frame shape is captured from the app’s own outgoing socket frame and broadcasts replay through the app’s live connection, with a named fallback when no socket is open. (v3.41) The bottom hold can no longer jump him to the bottom against an upward move: rule 2’s bottom glue checks direction first — an unattributed scroll that moved the view UP from the defended bottom is his escape with a missed attribution (a chained native scroll outliving the grace, a late-dispatched event, small-delta ticks inside the bottom band) and is adopted as the new hold, never snapped back to maxTop; the glue still follows content growth exactly as before. (v3.42) The defensive restore above the bottom band checks direction too: an unattributed scroll that moved the view UP and matches no growth compensation is his own late-arriving climb (a passed-through PgUp landing after the attribution grace, a chained wheel, a late-dispatched event) and is adopted as the new hold instead of being restored against — the second PgUp no longer snaps back to the first one’s landing, and late wheel movement mid-list is no longer undone; downward unattributed moves are still restored, so the defense against the app yanking him down is unchanged. (v3.43-diag) DIAGNOSTIC BUILD — no behavior change from v3.42: the scroll layer records every routing, hold and restore decision, plus position changes it did not cause, into a ring buffer; Alt+L dumps the log to the console and to an on-page panel with a Copy button, so one live session can name the remaining jump-to-bottom mechanism instead of a fourth round of guessing. (v3.44) The log named it: the conversation scroller is a reversed scroller (flex column-reverse) — scrollTop is 0 at the bottom and runs negative toward the top — while every clamp in the scroll layer assumed the standard 0-to-maxTop range, so any captured PgUp or wheel-up planned its landing at 0, the literal bottom, and the bottom test could never fire. The layer now detects the scroller’s geometry when it adopts it (a column-reverse computed style, or the first negative scrollTop it ever observes) and plans, clamps, tests the bottom and reads growth compensation in the detected geometry; standard scrollers behave exactly as before, and the diagnostic log stays (Alt+L), now recording the detected geometry on adoption. (v3.45) Two Dec 22 asks: the composer finders can no longer mistake the sidebar chat-search box for the message composer (nav/aside/search-role subtrees, search-like fields and chat-list regions are rejected in every finder, and stored drafts that are nothing but a bare email address — the residue of the search box being treated as the composer — are purged once), and an approval panel this script itself opened closes itself once no approval cards and no unclicked Review buttons remain. The bottom glue also tells content growth from an upward escape in reversed geometry, so resting near — not exactly on — the bottom no longer kills follow on the first streaming chunk. (v3.46) PageUp/PageDown are physics kicks: each press shoves the message list about a paragraph with momentum that stacks mid-glide, the glide decelerates slippery to a stop and rubber-bands off the top and bottom — spring, expo and jello easings, switchable in the Tampermonkey menu, off restores the v3.45 instant page move — and panels appearing or vanishing can no longer move your reading position (relayout guard), while a panel the auto-approver helped empty closes itself even when the app opened it. (v3.47) The catch-up reading system: while you are scrolled up reading history, a bar counts the unread messages below you — "You skipped N unread messages" — with Jump back, set bookmark (an explicit anchor on the message at the top of your view, ribbon-marked and kept per conversation), and set read down to here (marks the dwell read store from the top through the last message on screen); and when you send from up there, your message and the reply arrive in a layer docked above the composer that scrolls itself and dismisses on a click, so your reading place never moves. (v3.48) The preview layer can also be summoned on demand (a chip while you are scrolled up, or the Tampermonkey menu) and scrolled up through everything the main list has loaded, paging older messages in as clones; and every clone is keyed to its source message’s identity, so a message the app re-renders can never appear in the layer twice. (v3.49) Clicking any of the script’s own controls — Jump back, the preview chip, the mic-strip icons, all of them — never steals focus from the message box: the press is stopped before focus can move, the click still lands, and any control interaction that still leaves focus stranded on a button or the page body hands it straight back to the composer, so typing and PgUp/PgDn always land where they belong; genuine text fields (the app’s or the script’s own find/broadcast/builder boxes) keep their focus and their typing, untouched. (v3.50-diag) DIAGNOSTIC BUILD for the choice-button jump: clicking an options-widget choice button (or any other button in the conversation) records a [choice] trace in the Alt+L log — scroller geometry before, at, and 50/200/500/1000 ms after the click, the script’s own scroll decisions in that window, DOM mutation counts including the app’s sent-message re-render, and the focus throughout — closing with a verdict line that names the mechanism. No behavior changes: the trace only watches. (v3.51) The catch-up preview layer’s cloned controls now work: every interactive element in a clone is tagged with its ordinal among the source message’s own interactive elements, and clicking it forwards the click to the live original at that ordinal — buttons are clicked, typing targets are focused, cloned links open in a new tab — then the layer dismisses and focus returns to the message box; a source or target that has gone away is a logged no-op, never a click on a wrong element. (v3.52) Broadcast Learn is rebuilt around one shared, persisted arming/outcome record: arming in a second tab merges with the first tab’s tokens instead of orphaning them, a consumed token stops matching in every tab, a landed capture flips the panel in every tab (not only the arming one), the 90-second verdict is persisted and shown in any tab, arming states whether the companion hook is actually running in this tab, a learn token can no longer ride a composer draft, and a token sent while unarmed gets a named verdict instead of silence.
 // @match        https://muse.ai/*
 // @run-at       document-idle
 // @grant        GM_setValue
@@ -368,7 +368,7 @@
     return st;
   };
   const diagText = () =>
-    '[muse-diag] scroll decision log — v3.51 — ' +
+    '[muse-diag] scroll decision log — v3.52 — ' +
     diagLog.length + ' entries (cap ' + DIAG_MAX + ')\n' +
     'state at dump: ' + diagStateLine() + '\n' +
     '----\n' + diagLog.join('\n');
@@ -388,7 +388,7 @@
         bar.style.cssText = 'display:flex;gap:8px;align-items:center;' +
           'margin-bottom:8px';
         const title = document.createElement('span');
-        title.textContent = 'muse scroll diag — v3.51';
+        title.textContent = 'muse scroll diag — v3.52';
         title.style.cssText = 'font-weight:700;margin-right:auto';
         bar.appendChild(title);
         const mkBtn = (label, fn) => {
@@ -463,7 +463,7 @@
     state: diagStateLine,
     entries: () => diagLog.slice()
   };
-  dlog('init', 'v3.51 capture live — Alt+L dumps the log');
+  dlog('init', 'v3.52 capture live — Alt+L dumps the log');
 
 
   // ---- the conversation scroller --------------------------------
@@ -1737,7 +1737,7 @@
                     geom: csReversed ? 'reversed' : 'standard',
                     scroller: !!(csCache && csCache.isConnected) })
   };
-    console.info('[muse] module scroll control (v3.51) ready');
+    console.info('[muse] module scroll control (v3.52) ready');
     console.info('[muse] v3.48: the catch-up preview can ' +
       'be summoned on demand, scrolled up through the ' +
       'loaded history, and never shows a message twice ' +
@@ -1959,23 +1959,140 @@
   // its payload, and the diag counters remain the proof
   // of that negative — "Open tabs instead" is then the
   // standing route, and no Learned is ever faked.
+  //
+  // (9) v3.52 (Dec 24, late: three fresh tokens sent in
+  // ~25 minutes, no learn, and one of them — NSBC1H —
+  // provably the Dec 21 token recycled through a
+  // composer draft). The full audit is
+  // LEARN-AUDIT-2026-12-24.md. Its verdict: the capture
+  // mechanisms were never the problem — the SEAMS were.
+  // Arming state was overwritten wholesale between tabs
+  // (F1), a stale tab-local done flag blocked later
+  // cross-tab re-arms forever (F2), a consumed token
+  // stayed matchable in other tabs and could overwrite
+  // a good template with an echo request (F3), the
+  // panel flip was unreachable in non-arming tabs (F4)
+  // and renderStatus re-rendered "Learning…" over a
+  // landed template (F5), the only guaranteed verdict
+  // lived in the arming tab’s memory and died with it
+  // (F9), arming never checked the capture machinery
+  // exists (F10/F12), tab-local tokens never expired
+  // (F13), and a token could ride a composer draft for
+  // days and be sent with no arming anywhere near it
+  // (F14). v3.52 answers with ONE shared, persisted
+  // arming/outcome record (below): every tab reads it,
+  // every outcome is written to it, and every failure
+  // mode above now produces a visible verdict in the
+  // tab the user is actually looking at.
   const LS_LEARN = 'museBroadcastLearn';
   const LEARN_FRESH_MS = 24 * 60 * 60 * 1000; // v3.36: was 10 min (defect 4)
   const LEARN_TOKENS_KEPT = 3;
   let learning = null; // {token, tokens, done, seen, detail, wsEcho, diag, armedAt}
-  const loadSharedLearn = () => {
+  // v3.52: a short per-tab id, recorded in the shared
+  // record’s tokenMeta so a panel can say WHICH tab
+  // armed a token instead of dropping orphaned tokens
+  // silently (F1).
+  const BC_TAB = Math.random().toString(36).slice(2, 6);
+  // v3.52: the shared-record/template fingerprint the
+  // 3 s interval last rendered — a change means some
+  // tab’s learn state moved and every panel re-renders
+  // from the record (F4/F9).
+  let lastLearnKey = '';
+  // v3.52: the last unarmed token this tab already gave
+  // the not-armed verdict for (F14) — once per token per
+  // session, so the verdict informs instead of nagging.
+  let patternVerdictFor = null;
+  // v3.52: the token shape, shared by the unarmed-token
+  // sighting scan (F14).
+  const LEARN_TOKEN_PATTERN = /BROADCAST-LEARN-[A-Z0-9]{4,}/;
+  // v3.52: mint a token with a guaranteed six-character
+  // suffix — through v3.51 a single Math.random()
+  // base-36 slice could terminate early and yield fewer
+  // (audit F14, side note).
+  const newLearnToken = () => {
+    let s = '';
+    while (s.length < 6)
+      s += Math.random().toString(36).slice(2);
+    return 'BROADCAST-LEARN-' + s.slice(0, 6).toUpperCase();
+  };
+  // v3.52 (F1/F9): the shared record is the single
+  // source of truth for Broadcast Learn, in every tab.
+  // Shape (v2): { v, tokens: [strings — the hook reads
+  // exactly this field, unchanged], tokenMeta:
+  // {token: {at, tab, chat}}, armedAt, status:
+  // 'armed'|'captured'|'failed', verdict, verdictAt,
+  // consumed: [tokens], learnedAt }. Through v3.51 the
+  // record held bare tokens + armedAt only, arming
+  // overwrote it wholesale from tab-local state (F1),
+  // and the only outcome record — the 90 s diagnostic
+  // — lived in the arming tab’s memory (F9). A v1
+  // record (written by any older build, or by hook
+  // v1.2’s arming check) loads with defaults, so old
+  // and new builds share the key safely.
+  const loadSharedRecord = () => {
     try {
       const raw = JSON.parse(localStorage.getItem(LS_LEARN) || 'null');
-      if (raw && Array.isArray(raw.tokens) && raw.tokens.length &&
-          Date.now() - (raw.armedAt || 0) < LEARN_FRESH_MS) return raw;
-    } catch (e) { /* no shared arming to adopt */ }
+      if (!raw || typeof raw !== 'object') return null;
+      const strings = a => Array.isArray(a)
+        ? a.filter(t => typeof t === 'string' && t) : [];
+      return {
+        v: raw.v || 1,
+        tokens: strings(raw.tokens),
+        tokenMeta: (raw.tokenMeta &&
+          typeof raw.tokenMeta === 'object') ? raw.tokenMeta : {},
+        armedAt: raw.armedAt || 0,
+        status: raw.status || 'armed',
+        verdict: raw.verdict || null,
+        verdictAt: raw.verdictAt || 0,
+        consumed: strings(raw.consumed),
+        learnedAt: raw.learnedAt || 0
+      };
+    } catch (e) { /* no shared record to read */ }
     return null;
   };
-  const saveSharedLearn = rec => {
+  // The MATCHABLE view of the record: tokens present,
+  // fresh, and not consumed by a capture. (A 'failed'
+  // record keeps its tokens — the 90 s verdict is an
+  // outcome-so-far, and the token stays armed for
+  // 24 h, exactly as the verdict text promises.)
+  const loadSharedLearn = () => {
+    const rec = loadSharedRecord();
+    if (rec && rec.tokens.length && rec.status !== 'captured' &&
+        Date.now() - (rec.armedAt || 0) < LEARN_FRESH_MS)
+      return rec;
+    return null;
+  };
+  const saveSharedRecord = rec => {
     try {
       if (rec) localStorage.setItem(LS_LEARN, JSON.stringify(rec));
       else localStorage.removeItem(LS_LEARN);
     } catch (e) { /* blocked storage: arming stays tab-local */ }
+  };
+  const saveSharedLearn = saveSharedRecord; // v3.52: one writer
+  // v3.52 (F3): a token any tab’s capture consumed.
+  const isConsumed = t => {
+    const rec = loadSharedRecord();
+    return !!(rec && rec.consumed.includes(t));
+  };
+  // v3.52 (F3): when the arming that minted a token
+  // began — this tab’s entries first, then the shared
+  // record’s per-token meta, then the record’s own
+  // armedAt. 0 when unknown (the template-age guard in
+  // considerCapture then does not fire).
+  const tokenArmedAt = t => {
+    if (learning && learning.tokens) {
+      const e = learning.tokens.find(x => x.t === t);
+      if (e && e.at) return e.at;
+      if (learning.token === t && learning.armedAt)
+        return learning.armedAt;
+    }
+    const rec = loadSharedRecord();
+    if (rec) {
+      const meta = rec.tokenMeta && rec.tokenMeta[t];
+      if (meta && meta.at) return meta.at;
+      if (rec.tokens.includes(t)) return rec.armedAt || 0;
+    }
+    return 0;
   };
   // v3.38: the companion hook's own evidence (hook v1.1+). The
   // sessionStorage check-in proves the hook executed in THIS tab
@@ -2046,6 +2163,33 @@
       'send did not travel through this tab\u2019s fetch, XHR, ' +
       'beacon or WebSocket at all.';
   };
+  // v3.52 (F10/F12): one plain sentence stating whether
+  // the capture machinery exists IN THIS TAB, rendered
+  // into the armed status line at arm time — through
+  // v3.51 the first warning that the companion hook was
+  // absent arrived, at best, inside the 90 s diagnostic,
+  // after the user had already spent a send. The main
+  // script’s own watcher can still catch an ordinary
+  // HTTP send; a WebSocket send can only ever be
+  // captured by the hook.
+  const hookArmNote = () => {
+    const hs = hookState();
+    if (hs.tab)
+      return ' Companion hook: running in this tab (v' +
+        (hs.tab.v || '?') + ') ✓.';
+    if (hs.any)
+      return ' Companion hook: NOT checked in from THIS ' +
+        'tab (it has run in another tab) — a socket send, ' +
+        'or a send through the app’s own early fetch, ' +
+        'cannot be captured from here. Reload this tab; ' +
+        'if it still has not checked in, the hook is not ' +
+        'executing in this browser.';
+    return ' Companion hook: NOT running in any tab — ' +
+      'this script’s own watcher can still catch an ' +
+      'ordinary HTTP send, but a WebSocket send cannot ' +
+      'be learned without the hook. Install/enable ' +
+      'muse-learn-hook, reload, and Learn again.';
+  };
   // Every token a capture may match right now: this tab's recent
   // armings plus any fresh shared arming from another tab.
   const armedTokens = () => {
@@ -2053,13 +2197,31 @@
     if (learning && !learning.done) {
       const mine = learning.tokens && learning.tokens.length
         ? learning.tokens : [{ t: learning.token }];
-      mine.forEach(x => { if (x && x.t && !out.includes(x.t)) out.push(x.t); });
+      mine.forEach(x => {
+        if (!x || !x.t || out.includes(x.t)) return;
+        // v3.52 (F13): tab-local tokens expire on the
+        // same 24 h rule as the shared record — through
+        // v3.51 they stayed matchable for the life of
+        // the tab, so the same token matched in one tab
+        // and not another.
+        if (x.at && Date.now() - x.at >= LEARN_FRESH_MS) return;
+        out.push(x.t);
+      });
     }
     const shared = loadSharedLearn();
     if (shared) shared.tokens.forEach(t => {
       if (t && !out.includes(t)) out.push(t);
     });
-    return out;
+    // v3.52 (F3): a consumed token stops matching
+    // everywhere — through v3.51 it survived in every
+    // other tab’s in-memory list after a capture, and
+    // any later request carrying its string (a sync, an
+    // echo, the token quoted in a new message) captured
+    // AGAIN and overwrote the good template.
+    const rec = loadSharedRecord();
+    const consumed = rec ? rec.consumed : [];
+    return consumed.length
+      ? out.filter(t => !consumed.includes(t)) : out;
   };
   const learnActive = () =>
     (learning && !learning.done) || !!loadSharedLearn();
@@ -2085,13 +2247,29 @@
 
   const considerCapture = (method, url, headers, body) => {
     if (!learnActive()) return;
-    if (learning && learning.done) return;
+    // v3.52 (F2): NO early return on a stale tab-local
+    // learning.done. Through v3.51 that flag — set by
+    // this tab’s own capture and reset only by a Learn
+    // click in this same tab — silently refused every
+    // later cross-tab re-arm, while the panel showed an
+    // armed state. Consumption is now per-token and
+    // shared (the consumed list + the template-age
+    // guard below), not a per-tab latch.
     if (!/^(POST|PUT|PATCH)$/i.test(method || '')) return;
     if (typeof body !== 'string') return;
     // v3.25: match ANY currently armed token (this tab's recent
     // armings + a fresh shared arming), not only the latest click.
     const token = armedTokens().find(t => body.includes(t));
     if (!token) return;
+    // v3.52 (F3): a template already landed for the
+    // arming that minted this token — whatever carries
+    // the token string now (the app syncing the token
+    // message, an echo, the token quoted later) is not
+    // a new send action, and must not overwrite the
+    // learned template with itself.
+    const tpl0 = loadTpl();
+    const tAt = tokenArmedAt(token);
+    if (tpl0 && tAt && (tpl0.learnedAt || 0) >= tAt) return;
     // Find the chat id: prefer the one in the current URL; else any UUID
     // string in the body that differs from token-embedded values.
     let chatId = currentChatId();
@@ -2104,10 +2282,38 @@
     let idInUrl = !!(chatId && url.includes(chatId));
     if (chatId) tplBody = tplBody.split(chatId).join('{{CHAT_ID}}');
     const tplUrl = chatId ? url.split(chatId).join('{{CHAT_ID}}') : url;
+    const learnedAt = Date.now();
     saveTpl({ url: tplUrl, method: method.toUpperCase(), headers,
-              body: tplBody, idInBody, idInUrl, learnedAt: Date.now() });
+              body: tplBody, idInBody, idInUrl, learnedAt });
     if (learning) learning.done = true;
-    saveSharedLearn(null); // the arming is consumed, in every tab
+    // v3.52 (F3/F9): the arming is consumed — PERSIST
+    // that in the shared record instead of deleting it
+    // (through v3.51: saveSharedLearn(null)), so every
+    // tab stops matching the token and every panel can
+    // see the outcome. When the matched token belongs
+    // to the record’s arming, the whole arming is
+    // consumed, exactly as the deletion used to mean;
+    // a token armed only in this tab is added to the
+    // consumed list without disturbing another tab’s
+    // live arming. (Hook v1.2 deletes the record on ITS
+    // captures; that path is covered by the interval
+    // settle in the liveness loop and by the
+    // template-age guard above.)
+    const rec = loadSharedRecord();
+    if (rec) {
+      const consumed = new Set(rec.consumed || []);
+      consumed.add(token);
+      if (rec.tokens.includes(token)) {
+        rec.tokens.forEach(t => consumed.add(t));
+        rec.tokens = [];
+        rec.status = 'captured';
+        rec.learnedAt = learnedAt;
+        rec.verdict = null;
+        rec.verdictAt = 0;
+      }
+      rec.consumed = [...consumed].slice(-12);
+      saveSharedRecord(rec);
+    }
     if (ui.statusEl) {
       ui.statusEl.textContent = idInBody || idInUrl
         ? 'Learned ✓ — send action captured with a chat-id slot. You can broadcast now.'
@@ -2251,10 +2457,28 @@
                 // diagnostic instead of replacing the learning.
                 if (learning && !learning.done) {
                   learning.wsEcho = true;
+                  // v3.52 (F10): name the machinery honestly
+                  // — through v3.51 this text credited the
+                  // hook with the capture without checking
+                  // the hook is running in this tab. Where
+                  // it is not, a socket send can NEVER be
+                  // learned from here (the capture exists
+                  // only in the hook), and the panel must
+                  // say so at sighting time, not post-mortem.
                   if (ui.statusEl) ui.statusEl.textContent =
-                    'Token seen in a WebSocket frame — the hook ' +
-                    '(v1.2) captures socket sends too; still ' +
-                    'watching until the window closes…';
+                    hookState().tab
+                      ? 'Token seen in a WebSocket frame — the ' +
+                        'hook (v1.2) captures socket sends too; ' +
+                        'still watching until the window closes…'
+                      : 'Token seen in a WebSocket frame — but ' +
+                        'the companion hook is NOT running in ' +
+                        'this tab, and only the hook can ' +
+                        'capture a socket send. This learn ' +
+                        'cannot land from here: enable ' +
+                        'muse-learn-hook, reload, and Learn ' +
+                        'again — or send the token from a ' +
+                        'tab where the hook runs. Still ' +
+                        'watching…';
                 }
               }
             }).catch(() => { /* ignore */ });
@@ -2385,8 +2609,30 @@
 
     const renderStatus = () => {
       const tpl = loadTpl();
-      const shared = loadSharedLearn();
-      if (learning && !learning.done && learning.diag) {
+      const rec = loadSharedRecord();
+      const shared = rec && rec.status === 'armed' ? rec : null;
+      // v3.52 (F5): a template at least as new as the
+      // current arming outranks EVERY in-progress branch.
+      // Through v3.51 the in-progress branches were
+      // checked first, so a capture landing in another
+      // tab re-rendered "Learning…" here (the storage
+      // listener calls renderStatus) and only the arming
+      // tab’s interval ever corrected it — panels in
+      // different tabs disagreed about the same storage.
+      const armAt = (learning && !learning.done &&
+                     learning.armedAt) ||
+                    (shared && shared.armedAt) || 0;
+      if (tpl && (!armAt || (tpl.learnedAt || 0) >= armAt)) {
+        if (tpl.transport === 'websocket') {
+          ui.statusEl.textContent = 'Send action learned ✓ — ' +
+            'WebSocket send, via the app\'s live connection (' +
+            new Date(tpl.learnedAt).toLocaleString() + ').';
+        } else {
+          ui.statusEl.textContent = 'Send action learned ✓ (' +
+            new Date(tpl.learnedAt).toLocaleString() + ').';
+          ui.learnBtn.textContent = 'Re-learn send action';
+        }
+      } else if (learning && !learning.done && learning.diag) {
         // v3.25: a closed window's diagnostic survives panel
         // reopens — through v3.24 it was silently replaced by the
         // "One-time setup" text below.
@@ -2395,16 +2641,30 @@
         // v3.36: report what this tab's watcher has seen so far —
         // a bare token plus silence is what made every earlier
         // failure indistinguishable from "still waiting".
+        // v3.52 (F12): the armed line also states whether
+        // the capture machinery exists in this tab.
         const seen = Object.entries(learning.seen || {})
           .map(([k, v]) => k + '×' + v).join(', ');
         ui.statusEl.textContent = 'Learning: send this exact message in ' +
           'any open muse.ai tab now →  ' + learning.token +
           (seen ? '  (this tab\u2019s watcher has seen ' + seen +
-            ' since arming — none carried the token yet)' : '');
+            ' since arming — none carried the token yet)' : '') +
+          hookArmNote();
       } else if (shared) {
         ui.statusEl.textContent = 'Learning (armed in another tab): ' +
           'send this exact message in any open muse.ai tab now →  ' +
-          shared.tokens[shared.tokens.length - 1];
+          shared.tokens[shared.tokens.length - 1] + hookArmNote();
+      } else if (rec && rec.status === 'failed' && rec.verdict) {
+        // v3.52 (F9): the persisted verdict — written by
+        // whichever tab’s diagnostic ran — outlives the
+        // arming tab and shows in every tab’s panel,
+        // instead of the failure existing only in one
+        // tab’s memory until it closed.
+        ui.statusEl.textContent = rec.verdict;
+      } else if (rec && rec.status === 'captured') {
+        ui.statusEl.textContent = 'Learned ✓ — the send action ' +
+          'was captured in another tab. You can broadcast now.';
+        ui.learnBtn.textContent = 'Re-learn send action';
       } else if (tpl && tpl.transport === 'websocket') {
         ui.statusEl.textContent = 'Send action learned ✓ — ' +
           'WebSocket send, via the app\'s live connection (' +
@@ -2423,6 +2683,11 @@
     // localStorage — flip this tab's panel to Learned when it lands.
     window.addEventListener('storage', e => {
       if (e.key === LS_TPL && e.newValue) renderStatus();
+      // v3.52: an arming or outcome change in another tab
+      // re-renders this panel from the shared record too
+      // (the 3 s interval is the backstop for same-tab
+      // writes, which fire no storage event here).
+      if (e.key === LS_LEARN) renderStatus();
     });
 
     const renderList = () => {
@@ -2494,19 +2759,51 @@
     });
 
     ui.learnBtn.addEventListener('click', () => {
-      const token = 'BROADCAST-LEARN-' +
-        Math.random().toString(36).slice(2, 8).toUpperCase();
+      const token = newLearnToken();
+      const armAt = Date.now();
       // v3.25: keep the recent tokens matchable (a re-click used to
       // kill the previous token outright) and share the arming with
       // every muse.ai tab via localStorage — arm here, send there.
-      const prev = learning && !learning.done && learning.tokens
-        ? learning.tokens : [];
-      const tokens = [...prev, { t: token, at: Date.now() }]
-        .slice(-LEARN_TOKENS_KEPT);
+      // v3.52 (F1): the shared record is the source of
+      // truth. Through v3.51 this handler built the token
+      // list from the TAB-LOCAL learning object only and
+      // overwrote the shared record wholesale — arming
+      // in a second tab silently orphaned the first
+      // tab’s token, which then could never match
+      // anywhere and nothing anywhere said so. Now the
+      // record’s existing tokens (armed from ANY tab)
+      // merge with this tab’s, each keeping its own
+      // arming time and origin in tokenMeta.
+      const prevRec = loadSharedRecord();
+      const merged = [];
+      const pushTok = (t, at, tab, chat) => {
+        if (t && !merged.some(x => x.t === t))
+          merged.push({ t, at: at || armAt, tab, chat });
+      };
+      if (prevRec && prevRec.status !== 'captured')
+        (prevRec.tokens || []).forEach(t => {
+          const meta = prevRec.tokenMeta &&
+            prevRec.tokenMeta[t];
+          pushTok(t, meta && meta.at, meta && meta.tab,
+                  meta && meta.chat);
+        });
+      if (learning && !learning.done && learning.tokens)
+        learning.tokens.forEach(x => pushTok(x.t, x.at, BC_TAB));
+      pushTok(token, armAt, BC_TAB, currentChatId() || undefined);
+      const tokens = merged.slice(-LEARN_TOKENS_KEPT);
       learning = { token, tokens, done: false, seen: {},
-                   armedAt: Date.now() };
-      saveSharedLearn({ tokens: tokens.map(x => x.t),
-                        armedAt: Date.now() });
+                   armedAt: armAt };
+      const tokenMeta = {};
+      tokens.forEach(x => {
+        tokenMeta[x.t] = { at: x.at };
+        if (x.tab) tokenMeta[x.t].tab = x.tab;
+        if (x.chat) tokenMeta[x.t].chat = x.chat;
+      });
+      saveSharedRecord({ v: 2, tokens: tokens.map(x => x.t),
+        tokenMeta, armedAt: armAt, status: 'armed',
+        verdict: null, verdictAt: 0,
+        consumed: prevRec ? (prevRec.consumed || []) : [],
+        learnedAt: 0 });
       renderStatus();
       // Close-of-window diagnostic: after 90 s with no capture in
       // ANY tab, say plainly what this tab's watcher DID see —
@@ -2562,6 +2859,23 @@
         msg += hookEvidence((mine.tokens || []).map(x => x.t));
         mine.diag = msg;
         ui.statusEl.textContent = msg;
+        // v3.52 (F9): persist the verdict to the shared
+        // record — through v3.51 it lived only in this
+        // tab’s memory, so closing the arming tab (or
+        // watching any other tab) destroyed the only
+        // record that a learn was attempted and failed.
+        // Guarded to THIS arming: a newer arming from
+        // another tab is never overwritten by a stale
+        // diagnostic. If this tab is gone by 90 s, any
+        // tab’s interval persists a verdict at 105 s.
+        const rec = loadSharedRecord();
+        if (rec && rec.status === 'armed' &&
+            rec.armedAt === mine.armedAt) {
+          rec.status = 'failed';
+          rec.verdict = msg;
+          rec.verdictAt = Date.now();
+          saveSharedRecord(rec);
+        }
       }, 90000);
     });
 
@@ -2647,6 +2961,120 @@
       .some(b => b.textContent &&
                  b.textContent.indexOf('📣') !== -1);
     if (!alive) build();
+    // v3.52 (F4/F9/F2): persisted learn state is surfaced
+    // BEFORE the learnActive() early return in the try
+    // block below. Through v3.51 that return sat first,
+    // and a hook capture consumes the arming in the same
+    // write sequence that lands the template — so in a
+    // tab that had merely ADOPTED the arming, learnActive()
+    // was already false, the template flip below was
+    // unreachable, and the panel sat on "Learning…"
+    // forever (F4). The shared record + template are now
+    // rendered in every tab whenever they change.
+    try {
+      const recNow = loadSharedRecord();
+      const tplNow0 = loadTpl();
+      const keyNow = (recNow ? [recNow.status || 'armed',
+        recNow.armedAt || 0, recNow.verdictAt || 0,
+        recNow.learnedAt || 0].join('|') : 'none') + '#' +
+        (tplNow0 ? (tplNow0.learnedAt || 0) : 0);
+      if (keyNow !== lastLearnKey) {
+        lastLearnKey = keyNow;
+        // F2: a NEWER arming than the one this tab
+        // consumed re-arms this tab — drop the stale
+        // done state so a capture can land here again.
+        if (learning && learning.done && recNow &&
+            recNow.status === 'armed' &&
+            (recNow.armedAt || 0) > (learning.armedAt || 0))
+          learning = null;
+        // Settle: a template landed for an arming still
+        // marked armed (the capture arrived via the
+        // hook, whose write this tab only observes) —
+        // persist the consumption so the arming’s
+        // tokens stop matching everywhere (F3).
+        if (recNow && recNow.status === 'armed' && tplNow0 &&
+            (tplNow0.learnedAt || 0) >= (recNow.armedAt || 0)) {
+          const consumed = new Set(recNow.consumed || []);
+          (recNow.tokens || []).forEach(t => consumed.add(t));
+          recNow.consumed = [...consumed].slice(-12);
+          recNow.tokens = [];
+          recNow.status = 'captured';
+          recNow.learnedAt = tplNow0.learnedAt;
+          recNow.verdict = null;
+          recNow.verdictAt = 0;
+          saveSharedRecord(recNow);
+          lastLearnKey = ''; // re-render on the settled record
+        }
+        if (ui.renderStatus) ui.renderStatus();
+      }
+      // F9: the 90 s diagnostic is no longer only the
+      // arming tab’s closure. Any tab that finds an
+      // arming 105 s old with no verdict persists one —
+      // the arming tab’s own richer verdict lands at
+      // 90 s and wins in the normal case; if that tab
+      // closed, this is the only verdict there will
+      // ever be, which is exactly the point.
+      if (recNow && recNow.status === 'armed' && !recNow.verdict &&
+          Date.now() - (recNow.armedAt || 0) >= 105000) {
+        const msg = 'Not learned after 90 s. No capture ' +
+          'landed in any tab for the arming from ' +
+          new Date(recNow.armedAt).toLocaleTimeString() + '.' +
+          hookEvidence(recNow.tokens || []) +
+          ' The token stays armed for 24 hours (v3.36) ' +
+          'and is shared with your other muse.ai tabs — ' +
+          'send it in any tab, or click "Learn send ' +
+          'action" to arm a fresh one.';
+        recNow.status = 'failed';
+        recNow.verdict = msg;
+        recNow.verdictAt = Date.now();
+        saveSharedRecord(recNow);
+        lastLearnKey = '';
+        if (ui.renderStatus) ui.renderStatus();
+      }
+    } catch (e) { /* the flip must never break the page */ }
+    // v3.52 (F14): an UNARMED token sighting gets a named
+    // verdict instead of silence. When nothing is armed,
+    // a token-shaped string rendered as a sent message is
+    // a recycled artifact — an old token, or one restored
+    // from a composer draft (see the draft exclusion in
+    // the toolbox module) — and can never teach
+    // anything. Through v3.51 it just sat there looking
+    // exactly like a fresh Learn failure. Say so, once
+    // per token per session. This block sits BEFORE the
+    // v3.36 flips block below on purpose: that block
+    // returns out of the whole tick when nothing is
+    // armed, which is exactly this block’s case. And a
+    // persisted 'failed' verdict (richer — it carries
+    // the hook evidence) is never overwritten by this
+    // plainer one.
+    try {
+      if (ui.statusEl && !learnActive()) {
+        const recP = loadSharedRecord();
+        if (!(recP && recP.status === 'failed' && recP.verdict)) {
+          const walker = document.createTreeWalker(document.body,
+            NodeFilter.SHOW_TEXT);
+          let hit = null;
+          let node;
+          while ((node = walker.nextNode())) {
+            const el = node.parentElement;
+            if (!el) continue;
+            if (el.closest('[data-muse-bc-ui], [data-muse-ui]')) continue;
+            if (el.closest('textarea, input, [contenteditable]')) continue;
+            const m = node.nodeValue &&
+              node.nodeValue.match(LEARN_TOKEN_PATTERN);
+            if (m) { hit = m[0]; break; }
+          }
+          if (hit && hit !== patternVerdictFor && !isConsumed(hit)) {
+            patternVerdictFor = hit;
+            ui.statusEl.textContent = 'That token (' + hit + ') ' +
+              'is not armed — it may be an old one, left ' +
+              'over from an earlier Learn or restored from ' +
+              'a draft. It cannot teach the send action. ' +
+              'Click "Learn send action" for a fresh token.';
+          }
+        }
+      }
+    } catch (e) { /* the verdict must never break the page */ }
     // v3.36 (audit defects 5 and 6): two flips that must not wait
     // for a panel reopen or the 90 s diagnostic.
     try {
@@ -2846,6 +3274,12 @@
     if (document.visibilityState === 'hidden') storeFlush();
   });
 
+  // v3.52 (F14): Broadcast Learn tokens (minted by the
+  // broadcast module) must never ride a composer draft
+  // — see the purge below, maybeRestoreDraft, and the
+  // autosave handler.
+  const LEARN_TOKEN_RE = /BROADCAST-LEARN-[A-Z0-9]{4,}/;
+
   // v3.45: one-time purge of the search-box residue.
   // While a finder could mistake the sidebar search
   // box for the composer, a typed email address could
@@ -2874,6 +3308,38 @@
       console.info('[muse] v3.45: purged ' + purged +
         ' stored draft(s) that were a bare email address' +
         ' (search-box residue); real drafts untouched');
+    storeSave();
+  }
+
+  // v3.52: one-time purge of recycled-token drafts
+  // (audit F14). A stored draft whose ENTIRE content is
+  // a Broadcast Learn token is the Dec 21 residue: a
+  // token left sitting in a composer, autosaved, and —
+  // three days later — restored in front of a live
+  // question and sent glued to it, with no arming
+  // anywhere near it. Drafts merely CONTAINING a token
+  // are handled at restore time (the token is stripped,
+  // the rest kept); only the pure-token drafts are
+  // deleted here. Flagged in the store so it runs
+  // exactly once; the values are never logged, only
+  // the count.
+  if (!store.draftTokenPurgeV352) {
+    store.draftTokenPurgeV352 = true;
+    let purged = 0;
+    if (store.drafts && typeof store.drafts === 'object') {
+      Object.keys(store.drafts).forEach(k => {
+        const v = store.drafts[k];
+        if (typeof v === 'string' &&
+            /^BROADCAST-LEARN-[A-Z0-9]{4,}$/.test(v.trim())) {
+          delete store.drafts[k];
+          purged++;
+        }
+      });
+    }
+    if (purged)
+      console.info('[muse] v3.52: purged ' + purged +
+        ' stored draft(s) that were a bare Broadcast Learn' +
+        ' token (recycled-token residue); real drafts untouched');
     storeSave();
   }
 
@@ -4819,6 +5285,9 @@
   // v3.51: the same handle under its own version name.
   window.__museCatchup351 = window.__museCatchup347;
 
+  // v3.52: the same handle under its own version name.
+  window.__museCatchup352 = window.__museCatchup347;
+
   // ---- jump-to-last-unread pill, at the TOP (v3.33) ------------------
   // Robert (Dec 20): "dont autojump ever, just make it a user
   // action to jump to last unread at top." The ↩ action's primary
@@ -5032,8 +5501,29 @@
   const maybeRestoreDraft = () => {
     const ck = convKey();
     if (draftRestoredFor === ck) return;
-    const draft = store.drafts[ck];
+    let draft = store.drafts[ck];
     if (!draft) { draftRestoredFor = ck; return; }
+    // v3.52 (F14): a stored draft carrying a Broadcast
+    // Learn token is residue, not a message — the token
+    // sat in a composer unsent (Dec 21), was autosaved,
+    // and restoring it days later glues a dead token
+    // onto whatever Robert types next; the send that
+    // follows can never match any arming and reads as a
+    // fresh Learn failure. Strip the token; if nothing
+    // else remains, the draft was the token alone —
+    // drop it entirely. (Drafts saved by v3.52+ never
+    // contain a token at all — see the autosave
+    // handler — so this is for pre-v3.52 residue.)
+    if (LEARN_TOKEN_RE.test(draft)) {
+      const stripped = draft
+        .replace(/BROADCAST-LEARN-[A-Z0-9]{4,}/g, '').trim();
+      if (!stripped) {
+        delete store.drafts[ck]; storeSave();
+        draftRestoredFor = ck; return;
+      }
+      draft = stripped;
+      store.drafts[ck] = stripped; storeSave();
+    }
     const ed = findComposer();
     if (!ed) return; // composer not rendered yet: retried by init loop
     draftRestoredFor = ck;
@@ -5047,7 +5537,17 @@
     if (!ed || (t !== ed && !ed.contains(t))) return;
     const ck = convKey();
     const txt = composerText(ed);
-    if (txt) { store.drafts[ck] = txt; storeSave(); }
+    // v3.52 (F14): token-bearing text is never
+    // autosaved. A learn token sitting in the composer
+    // is mid-flight by design (it is about to be sent,
+    // or was pasted and abandoned); saving it is what
+    // let one ride a draft for three days and resurface
+    // glued to a live message. The save is skipped and
+    // any stored draft for this conversation is cleared,
+    // exactly as for an emptied composer.
+    if (txt && !LEARN_TOKEN_RE.test(txt)) {
+      store.drafts[ck] = txt; storeSave();
+    }
     else if (store.drafts[ck]) { delete store.drafts[ck]; storeSave(); }
   }, true);
   // A send consumes the draft: Enter (no shift) in the composer, or a
@@ -8849,15 +9349,15 @@
   }, true);
   // exposed for tests / console tinkering
   window.__museChoiceDiag350 = {
-    version: '3.51',
+    version: '3.52',
     isChoice: t => isChoiceControl(t, findScroller()),
     geom: () => geom(findScroller()),
     traceOpen: () => !!trace
   };
-  clog('choice-click trace live (v3.51): diagnostic only — ' +
+  clog('choice-click trace live (v3.52): diagnostic only — ' +
     'no behavior change; click a choice button, then Alt+L');
-    console.info('[muse] module choice-click trace (v3.51) ready');
+    console.info('[muse] module choice-click trace (v3.52) ready');
   } catch (e) {
-    console.error('[muse] module choice-click trace (v3.51) init failed:', e);
+    console.error('[muse] module choice-click trace (v3.52) init failed:', e);
   }
 })();
