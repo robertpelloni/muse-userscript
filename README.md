@@ -2,7 +2,7 @@
 
 A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai)) that fixes scroll behavior and adds a working toolbox for long, multi-chat days: mark messages complete and jump back to them, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
 
-**Current published version: 3.52** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js), published Dec 24, 2026 (GitHub `main` @ `fc274e4a`, 433,831 bytes, sha256 `d9202122c11121d3d6f148e8179d0b293cc5250e09b6c4c1930dbac02543980b`, read back byte-identical after publish).
+**Current published version: 3.53** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js), published Dec 30, 2026 (496,502 bytes, sha256 `3c852e7e87d864b5d849f20a31de38fac40e76b16f0b3c380dc658b0f89b796d`). Adds the Novel Interfaces (below). Previous version 3.52 was published Dec 24, 2026 (GitHub `main` @ `fc274e4a`, 433,831 bytes, sha256 `d9202122c11121d3d6f148e8179d0b293cc5250e09b6c4c1930dbac02543980b`).
 
 > **⚠ Local-clone warning:** a checked-out copy of this repo may be stale —
 > v3.52 was published by a connector push directly to GitHub `main`, not
@@ -15,7 +15,7 @@ A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai
 
 | Script | Version | Job |
 |---|---|---|
-| `muse-no-scroll-jump.user.js` | **3.52** | The main toolbox (below). |
+| `muse-no-scroll-jump.user.js` | **3.53** | The main toolbox (below). |
 | `muse-learn-hook.user.js` | 1.2 | Companion hook that captures the app's own send request (incl. WebSocket sends) so Broadcast Learn can replay it. Check-in based: the main script's panel names whether the hook is running, and in which tab. |
 | `muse-reader.user.js` | 1.2 | Reader view for long conversations. |
 | `auto-fit-zoom.user.js` | 1.0 | Auto-fit zoom for the chat surface. |
@@ -30,13 +30,41 @@ A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai
 3. Visit [muse.ai](https://muse.ai) — the script activates automatically. A **🧰 Tools** button appears at the bottom right of the chat, and a **📣 Broadcast** button at the bottom left.
 4. To update later, re-open the raw link and reinstall over the top; your stored data (marks, presets, bookmarks, drafts) is kept.
 
-**Verification status (honest):** v3.52 is published and byte-verified on
-GitHub, and its full harness suite passes (36/36 new tests, all regression
-suites at their v3.51 levels). Live behavior at Robert's seat is **not**
-claimed: the closing verdict is his Tampermonkey update + seat test
-(update → click Learn → the panel immediately states the hook's status →
-send the token as a normal message → every open tab's panel flips to
-Learned). That test was still pending as of Dec 29, 2026.
+**Verification status (honest):** v3.53 is published on GitHub and its
+full harness suite passes (103/103 new tests; every regression suite at
+its v3.52 level, incl. the one known G5 geometry spot-check failure in
+tests-v345). Live behavior at Robert's seat is **not** claimed: the
+closing verdict is his Tampermonkey update + seat test (for v3.52's Learn
+flow: update → click Learn → the panel immediately states the hook's
+status → send the token as a normal message → every open tab's panel
+flips to Learned; for v3.53: exercise Pop / Fade / Hide / Combine on a
+real conversation). Those tests were still pending as of Dec 30, 2026.
+
+### Novel Interfaces (new in v3.53)
+
+The message column gains a view-only object layer (design:
+`DESIGN-SKETCH-novel-interfaces-2026-12-27.md` in the build workspace;
+built on Robert's Dec 30, 2026 ruling). Every message can be:
+
+- **Popped** into a focused overlay card (and popped back to its exact
+  place), **faded** in steps so the live conversation stays front
+  (manual by default; automatic decay is built but OFF), **hidden**
+  (click or swipe; undo placeholder + a hidden tray — hide is a local
+  view state, never a deletion), **combined** with others into one
+  count-badged card (drag by the grip handle, or select-mode;
+  uncombine restores exactly), **reordered** locally via the same grip,
+  and **pinned** so it resists fading.
+- **Jump-to-N-behind** drives the app's lazy-loading and lands exactly
+  on the Nth message back, reporting honestly when fewer exist.
+- **Bobbi's hands:** the script polls a token-guarded local bridge
+  (`bridge/bobbi-bridge.py` in the build workspace) and applies queued
+  view actions from Bobbi — each logged, marked "by Bobbi", and
+  one-click undoable. Batch results land as cards over the range they
+  processed. The script never parses typed chat commands; Bobbi is the
+  processor.
+- **Reset View** restores the pristine stream in one click. With the
+  layer unused, the stream behaves exactly as in v3.52. The WebGL 3D
+  stage from the sketch is NOT in this build (separately ruled).
 
 ## What it does
 
