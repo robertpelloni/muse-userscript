@@ -1,27 +1,55 @@
 # muse-userscript
 
-A Tampermonkey userscript for the Muse web app ([muse.ai](https://muse.ai)) that fixes scroll behavior and adds a working toolbox for long, multi-chat days: mark messages complete and jump back to them, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
+A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai)) that fixes scroll behavior and adds a working toolbox for long, multi-chat days: mark messages complete and jump back to them, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
 
-**Current version: 3.3** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js)
+**Current published version: 3.52** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js), published Dec 24, 2026 (GitHub `main` @ `fc274e4a`, 433,831 bytes, sha256 `d9202122c11121d3d6f148e8179d0b293cc5250e09b6c4c1930dbac02543980b`, read back byte-identical after publish).
+
+> **⚠ Local-clone warning:** a checked-out copy of this repo may be stale —
+> v3.52 was published by a connector push directly to GitHub `main`, not
+> through a local clone, and at least one local clone still carries v3.3.
+> The source of truth is GitHub `main` (check `@version` in the file
+> header) and the build workspace `~/workspace/userscript-v3/` — never a
+> local clone's working tree.
+
+## The family (5 scripts)
+
+| Script | Version | Job |
+|---|---|---|
+| `muse-no-scroll-jump.user.js` | **3.52** | The main toolbox (below). |
+| `muse-learn-hook.user.js` | 1.2 | Companion hook that captures the app's own send request (incl. WebSocket sends) so Broadcast Learn can replay it. Check-in based: the main script's panel names whether the hook is running, and in which tab. |
+| `muse-reader.user.js` | 1.2 | Reader view for long conversations. |
+| `auto-fit-zoom.user.js` | 1.0 | Auto-fit zoom for the chat surface. |
+| `nvidia-spiral-logo.user.js` | — | Cosmetic: the NVIDIA spiral logo treatment. |
 
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in your browser (Edge/Chrome/Firefox all work).
 2. Open the raw script and Tampermonkey will offer to install it:
    **https://raw.githubusercontent.com/robertpelloni/muse-userscript/main/muse-no-scroll-jump.user.js**
-   (Or: Tampermonkey dashboard → **Utilities → Install from URL**, paste that link.)
+   (Or: Tampermonkey dashboard → **Utilities → Install from URL**, paste that link.) Install the Learn hook the same way if you use Broadcast.
 3. Visit [muse.ai](https://muse.ai) — the script activates automatically. A **🧰 Tools** button appears at the bottom right of the chat, and a **📣 Broadcast** button at the bottom left.
 4. To update later, re-open the raw link and reinstall over the top; your stored data (marks, presets, bookmarks, drafts) is kept.
 
+**Verification status (honest):** v3.52 is published and byte-verified on
+GitHub, and its full harness suite passes (36/36 new tests, all regression
+suites at their v3.51 levels). Live behavior at Robert's seat is **not**
+claimed: the closing verdict is his Tampermonkey update + seat test
+(update → click Learn → the panel immediately states the hook's status →
+send the token as a normal message → every open tab's panel flips to
+Learned). That test was still pending as of Dec 29, 2026.
+
 ## What it does
 
-### Scroll pin + jump-to-bottom (the original fix, v3.1)
-- When you send a message while scrolled up reading, the view **stays where you were** instead of jumping to the bottom — enforced every animation frame, with the page's own programmatic scrolls to the pinned scroller blocked during the hold. The pin anchors to the topmost visible message (raw scroll position as fallback).
-- **v3.3 fix — manual send no longer jumps to the bottom.** Two defects: send detection from the mouse depended on the button's label matching "send" (a "Submit"-labelled or icon-only button armed nothing, and an overlaying composer's send button could be misread as the jump-to-bottom control), and the hold was a flat ~1.2s — shorter than the gap between clicking send and the app scrolling when the reply starts. Detection now covers composer-container buttons and form submits, and the hold starts at 4s and extends while post-send activity (new content, blocked scrolls) continues, up to 2 minutes. Deliberate scroll gestures still release it instantly.
+### Scroll pin + jump-to-bottom (the original fix)
+- When you send a message while scrolled up reading, the view **stays where you were** instead of jumping to the bottom — enforced every animation frame for ~1.2s, with the page's own programmatic scrolls to the pinned scroller blocked during the window.
 - Clicking the chat's own jump-to-bottom control **releases** the pin and opens a short yield window so the jump actually lands (earlier versions fought it).
 - Any deliberate scroll gesture (wheel, touch, scrollbar drag) releases the pin instantly. **Alt+P** toggles the pin on/off.
 
-### Mark complete + jump to last completed (v3.2)
+### The scroll/focus law (hard rules, all builds)
+- Native controls are never broken: PgUp/PgDn, mouse wheel, and typing focus behave exactly as the app intends — the script adds no autojump, ever.
+- Clicking any of the script's own controls never steals focus from the message composer (genuine text fields excepted).
+
+### Mark complete + jump to last completed
 - Hover any message → a small **✔** button marks it complete (click again to unmark). Completed messages are dimmed with a green left bar.
 - **Jump to last ✔** (Tools panel or Tampermonkey menu) scrolls to the most recently marked message in document order and flashes it. This jump never arms the scroll pin — it releases any active pin through the same path a mouse wheel uses, then scrolls by direct position assignment.
 
@@ -32,8 +60,36 @@ A Tampermonkey userscript for the Muse web app ([muse.ai](https://muse.ai)) that
 - The Tools panel lists the side-chat sessions found in the app's **rendered sidebar**, one checkbox each. **Archived sessions are excluded by default**; a *show archived* toggle includes them (shown dimmed/italic).
 - **Broadcast preset to checked** delivers a saved preset to every checked session. True background send uses the 📣 Broadcast panel's one-time **Learn** step (it captures the app's own send request and replays it per chat). Without a learned template, the fallback opens each session in a tab with the preset on your clipboard — there is no other honest way for a userscript to send in the background.
 
+### Broadcast Learn (rebuilt in v3.52)
+Learn broke four times live (Dec 19, 20, 21 ×2, 24) before the Dec 24 audit
+(`LEARN-AUDIT-2026-12-24.md` in the build workspace) and the v3.52 rebuild:
+
+- **One shared, persisted arming/outcome record** across all tabs (v2
+  record at `museBroadcastLearn`): arming in any tab **merges**, never
+  overwrites, so tokens armed in other tabs survive with their own
+  arming time/tab/chat metadata.
+- **The verdict is persisted**, not held in the arming tab's memory: a
+  90-second diagnostic outcome is written by the arming tab, with a
+  105-second backstop pass by any tab if the arming tab closed or was
+  throttled. Every tab's panel renders the persisted verdict.
+- **A learn token never rides a composer draft:** token-shaped text
+  (`BROADCAST-LEARN-…`) is excluded from draft autosave, stripped at
+  draft restore, and bare-token drafts are purged once. An unarmed token
+  rendered as a message gets a named panel verdict ("not armed — it may
+  be an old one…") instead of silence.
+- **Consumption is per-token and shared:** a capture consumes its token
+  everywhere, and a guard refuses any capture whose token was armed at
+  or before the stored template's learn time — so an app sync/echo of
+  the token message can never overwrite a landed template.
+- **Fail at arm time:** the armed panel states the companion hook's
+  status from its own check-in ("running in this tab (v1.2)…" /
+  "…checked in for another tab…" / "NOT running in any tab — a WebSocket
+  send cannot be captured"). Missing machinery is named the moment Learn
+  is clicked, not in a 90-second post-mortem.
+- Token minting guarantees a six-character suffix.
+
 ### Draft autosave per chat
-- Whatever you type in a composer is saved per conversation as you type. Come back to that chat with an empty composer and the draft is restored. Sending clears the draft.
+- Whatever you type in a composer is saved per conversation as you type. Come back to that chat with an empty composer and the draft is restored. Sending clears the draft. (Learn tokens are the one exclusion — see above.)
 
 ### Collapse above last completed
 - One click folds every message above your last ✔ into a single line — *"N messages above your last ✔ — expand"* — and clicking that line restores them. With nothing marked, the button is disabled.
@@ -67,12 +123,23 @@ If `GM_*` storage is unavailable, the script falls back to `localStorage` for th
 - **Search covers rendered messages.** In a virtualized history, messages the app hasn't loaded aren't searched — the hit counter reflects rendered messages only.
 - **"Seen" means rendered in the viewport while the tab was visible.** Messages scrolled past off-screen or in a background tab aren't counted either way.
 - **Background broadcast needs the one-time Learn step** (see above); it's the app's own request being replayed in your session, not a documented API.
+- **Known open items (Dec 29, 2026):** the novel-interfaces design sketch
+  (pop/combine/swipe/fade message interactions, 3D WebGL message column,
+  batch commands, jump-to-X-messages-behind — `DESIGN-SKETCH-novel-interfaces-2026-12-27.md`
+  in the build workspace) awaits Robert's rulings R1–R6 before any of it
+  is built; audit items F6/F7/F8/F11 were deliberately left for a second
+  pass in v3.52.
 
-## Vendored submodule: muse-auto-approve
+## Build & test
 
-`vendor/muse-auto-approve` is a git submodule pointing at [homieyangg/muse-auto-approve](https://github.com/homieyangg/muse-auto-approve) — a third-party Chrome extension (not by this repo's author) that clicks "Allow" on muse.ai approval cards, vendored here purely for convenience so it travels with the userscript. It is **not** part of the userscript and nothing in it runs as part of this project; consult its own README and license before installing it.
-
-**Keeping it synced:** `sync/sync-submodules.sh` compares the pinned gitlink against upstream HEAD (dry run by default; `--apply` creates the bump commit through the GitHub API and verifies it by read-back). A daily scheduled check runs the same script and bumps the pointer when upstream moves.
+Builds are produced in `~/workspace/userscript-v3/` by the folder's
+established pattern (`build-vNNN.js` generates the script, `tests-vNNN.js`
+is its suite, `BUILD-vNNN-REPORT.md` is the build report; input guarded by
+version AND sha256). Superseded build artifacts are archived under
+`~/workspace/archive/2026-12-29-cleanup/userscript-v3-history/`. Publishing
+is a connector push to GitHub `main` with byte-level read-back — the local
+clone warning at the top of this README exists because a clone once
+silently sat three versions behind the published file.
 
 ## License
 
