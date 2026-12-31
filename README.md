@@ -2,7 +2,7 @@
 
 A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai)) that fixes scroll behavior and adds a working toolbox for long, multi-chat days: mark messages complete and jump back to them, text presets, a side-chat sessions checklist with broadcast, per-chat draft autosave, labeled bookmarks, an unread divider, in-conversation search, and per-chat scroll-position memory.
 
-**Current published version: 3.53** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js), published Dec 30, 2026 (496,502 bytes, sha256 `3c852e7e87d864b5d849f20a31de38fac40e76b16f0b3c380dc658b0f89b796d`). Adds the Novel Interfaces (below). Previous version 3.52 was published Dec 24, 2026 (GitHub `main` @ `fc274e4a`, 433,831 bytes, sha256 `d9202122c11121d3d6f148e8179d0b293cc5250e09b6c4c1930dbac02543980b`).
+**Current published version: 3.54** — [`muse-no-scroll-jump.user.js`](muse-no-scroll-jump.user.js), published Dec 31, 2026 (499,647 bytes, sha256 `ab86490249974417b472540255ef801ef324b134c31d8cdba5b2c6d72cd43ad7`). Fixes the jump-to-bottom button's seat failure: every scroll landing is now an instant assignment, so a smooth-scroll scroller can no longer animate a landing and have the defensive hold cancel it (details in `BUILD-v3.54-REPORT.md`). Previous version 3.53 was published Dec 30, 2026 (GitHub `main` @ `ae6f3582`, 496,502 bytes, sha256 `3c852e7e87d864b5d849f20a31de38fac40e76b16f0b3c380dc658b0f89b796d`) and added the Novel Interfaces (below).
 
 > **⚠ Local-clone warning:** a checked-out copy of this repo may be stale —
 > v3.52 was published by a connector push directly to GitHub `main`, not
@@ -15,7 +15,7 @@ A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai
 
 | Script | Version | Job |
 |---|---|---|
-| `muse-no-scroll-jump.user.js` | **3.53** | The main toolbox (below). |
+| `muse-no-scroll-jump.user.js` | **3.54** | The main toolbox (below). |
 | `muse-learn-hook.user.js` | 1.2 | Companion hook that captures the app's own send request (incl. WebSocket sends) so Broadcast Learn can replay it. Check-in based: the main script's panel names whether the hook is running, and in which tab. |
 | `muse-reader.user.js` | 1.2 | Reader view for long conversations. |
 | `auto-fit-zoom.user.js` | 1.0 | Auto-fit zoom for the chat surface. |
@@ -30,15 +30,17 @@ A Tampermonkey userscript family for the Muse web app ([muse.ai](https://muse.ai
 3. Visit [muse.ai](https://muse.ai) — the script activates automatically. A **🧰 Tools** button appears at the bottom right of the chat, and a **📣 Broadcast** button at the bottom left.
 4. To update later, re-open the raw link and reinstall over the top; your stored data (marks, presets, bookmarks, drafts) is kept.
 
-**Verification status (honest):** v3.53 is published on GitHub and its
-full harness suite passes (103/103 new tests; every regression suite at
-its v3.52 level, incl. the one known G5 geometry spot-check failure in
+**Verification status (honest):** v3.54 is published on GitHub and its
+full harness suite passes (71/71 new tests, incl. an animated-assignment
+scroller model under which the old landing path is reproduced being
+cancelled and the new one lands; every regression suite at its v3.53
+level, incl. the one known G5 geometry spot-check failure in
 tests-v345). Live behavior at Robert's seat is **not** claimed: the
-closing verdict is his Tampermonkey update + seat test (for v3.52's Learn
-flow: update → click Learn → the panel immediately states the hook's
-status → send the token as a normal message → every open tab's panel
-flips to Learned; for v3.53: exercise Pop / Fade / Hide / Combine on a
-real conversation). Those tests were still pending as of Dec 30, 2026.
+closing verdict is his Tampermonkey update + seat test (update → scroll
+up in a long conversation → tap ⬇ in the mic strip → the view lands on
+the newest message and stays; for v3.53: exercise Pop / Fade / Hide /
+Combine on a real conversation). Those tests were still pending as of
+Dec 31, 2026.
 
 ### Novel Interfaces (new in v3.53)
 
